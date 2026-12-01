@@ -235,3 +235,11 @@ model VisitRequest {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 }
+
+// Persistent fixed-window request counters. Expired buckets can be pruned.
+model RateLimitBucket {
+  id String @id @map("_id")
+  count Int @default(0)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
