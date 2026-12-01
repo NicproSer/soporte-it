@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { authorize } from "@/lib/permissions";
+import { customerSchema, objectId } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSession();
-  if (session?.role !== "ADMIN") return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:write");
+  if (denied) return denied;
   const { id } = await params;
+  if (!objectId.safeParse(id).success) return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   try {
-    const body = await request.json();
-    const name = String(body.name ?? "").trim();
-    const email = String(body.email ?? "").trim().toLowerCase();
-    if (!name || !email) return NextResponse.json({ error: "Nombre y correo principal son obligatorios." }, { status: 400 });
-    const cliente = await prisma.customer.update({ where: { id }, data: { name, email, phone: String(body.phone ?? "").trim() || null } });
+    const parsed = customerSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Nombre, correo o teléfono inválido." }, { status: 400 });
+    const { name, email, phone } = parsed.data;
+    const cliente = await prisma.customer.update({ where: { id }, data: { name, email, phone: phone || null } });
     return NextResponse.json({ cliente });
   } catch {
     return NextResponse.json({ error: "No se pudo actualizar el cliente." }, { status: 400 });
@@ -20,9 +21,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSession();
-  if (session?.role !== "ADMIN") return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:write");
+  if (denied) return denied;
   const { id } = await params;
+  if (!objectId.safeParse(id).success) return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   try {
     const customer = await prisma.customer.findUnique({ where: { id }, include: { branches: { include: { sites: true } } } });
     if (!customer) return NextResponse.json({ error: "El cliente no existe." }, { status: 404 });
