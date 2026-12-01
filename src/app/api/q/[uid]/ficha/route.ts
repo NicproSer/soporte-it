@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { authorize } from "@/lib/permissions";
+import { objectId } from "@/lib/validation";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import type { EquipmentStatus } from "@prisma/client";
 
@@ -26,10 +28,8 @@ function cleanStr(value: unknown, max = 500): string | undefined {
  * por un visitante sin sesión puede VER la ficha, pero no editarla).
  */
 export async function POST(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Debes iniciar sesión para llenar la ficha técnica." }, { status: 401 });
-  }
+  const denied = await authorize("equipment:write");
+  if (denied) return denied;
 
   const { uid } = await params;
   const label = await prisma.label.findUnique({ where: { uid } });
@@ -42,7 +42,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
 
   let body: Record<string, unknown>;
   try {
-    body = await request.json();
+    const parsed = z.record(z.unknown()).safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
+    body = parsed.data;
   } catch {
     return NextResponse.json({ error: "Solicitud inválida (se esperaba JSON)." }, { status: 400 });
   }
@@ -56,6 +58,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
   const rawStatus = cleanStr(body.status, 20)?.toUpperCase();
   const status: EquipmentStatus = (STATUSES as string[]).includes(rawStatus ?? "") ? (rawStatus as EquipmentStatus) : "ACTIVE";
 
+  for (const key of ["customerId", "branchId", "siteId"]) {
+    const value = body[key];
+    if (value != null && value !== "" && !objectId.safeParse(value).success) return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
+  }
+  if (body.ownerEmail && !z.string().trim().email().max(160).safeParse(body.ownerEmail).success) return NextResponse.json({ error: "Correo inválido." }, { status: 400 });
   const customerId = cleanStr(body.customerId, 24);
   const branchId = cleanStr(body.branchId, 24);
   const siteId = cleanStr(body.siteId, 24);
