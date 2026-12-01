@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { authorize } from "@/lib/permissions";
+import { branchSchema, objectId } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 
-async function authorized() {
-  const session = await getSession();
-  return session?.role === "ADMIN";
-}
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await authorized())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:write");
+  if (denied) return denied;
   const { id } = await params;
+  if (!objectId.safeParse(id).success) return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   try {
-    const body = await request.json();
-    const name = String(body.name ?? "").trim();
-    if (!name) return NextResponse.json({ error: "El nombre de la sucursal es obligatorio." }, { status: 400 });
+    const parsed = branchSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Datos de sucursal inválidos." }, { status: 400 });
+    const body = parsed.data;
+    const name = body.name;
     const sucursal = await prisma.branch.update({ where: { id }, data: {
       name,
       contactName: String(body.contactName ?? "").trim() || null,
@@ -27,8 +27,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await authorized())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:write");
+  if (denied) return denied;
   const { id } = await params;
+  if (!objectId.safeParse(id).success) return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   try {
     const branch = await prisma.branch.findUnique({ where: { id }, include: { sites: true } });
     if (!branch) return NextResponse.json({ error: "La sucursal no existe." }, { status: 404 });
