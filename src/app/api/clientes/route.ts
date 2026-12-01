@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { authorize } from "@/lib/permissions";
+import { customerSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-async function canRead() {
-  const session = await getSession();
-  return session?.role === "ADMIN" || session?.role === "TECHNICIAN";
-}
-async function admin() {
-  const session = await getSession();
-  return session?.role === "ADMIN";
-}
 
 export async function GET() {
-  if (!(await canRead())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:read");
+  if (denied) return denied;
   const clientes = await prisma.customer.findMany({
     orderBy: { name: "asc" },
     include: {
@@ -65,13 +59,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!(await admin())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  const denied = await authorize("customers:write");
+  if (denied) return denied;
   try {
-    const body = await request.json();
-    const name = String(body.name ?? "").trim();
-    const email = String(body.email ?? "").trim().toLowerCase();
-    if (!name || !email) return NextResponse.json({ error: "Nombre y correo principal son obligatorios." }, { status: 400 });
-    const customer = await prisma.customer.create({ data: { name, email, phone: String(body.phone ?? "").trim() || null } });
+    const parsed = customerSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "Nombre, correo o teléfono inválido." }, { status: 400 });
+    const { name, email, phone } = parsed.data;
+    const customer = await prisma.customer.create({ data: { name, email, phone: phone || null } });
     return NextResponse.json({ cliente: customer }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "No se pudo crear el cliente." }, { status: 400 });
