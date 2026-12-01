@@ -2,6 +2,8 @@ import { after, NextResponse } from "next/server";
 
 export const maxDuration = 60;
 import { z } from "zod";
+import { rateLimit } from "@/lib/rate-limit";
+import { objectId } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import type { VisitStatus } from "@prisma/client";
 import { sendNewVisitRequestEmail, getAdminRecipients } from "@/lib/mail";
@@ -9,7 +11,7 @@ import { sendNewVisitRequestEmail, getAdminRecipients } from "@/lib/mail";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  equipmentId: z.string().min(1),
+  equipmentId: objectId,
   contactName: z.string().trim().min(2, "Indica tu nombre.").max(120),
   contactEmail: z.string().trim().email("Correo electrónico inválido.").max(160),
   customerPhone: z.string().trim().max(40).optional().or(z.literal("")),
@@ -43,6 +45,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
       return NextResponse.json({ error: "Esta etiqueta fue retirada." }, { status: 400 });
     }
     const equipment = label.equipment;
+    const limited = await rateLimit("qr-visit", equipment.id, 10, 900);
+    if (limited) return limited;
 
     // Bloquear duplicados abiertos del mismo equipo por el mismo contacto.
     const openStatuses: VisitStatus[] = ["PENDING", "PROPOSED", "AWAITING_CONFIRMATION", "RESCHEDULE_REQUESTED", "CONFIRMED"];
@@ -79,7 +83,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
     // Notificación a los administradores EN SEGUNDO PLANO (fire-and-forget):
     // respondemos de inmediato y evitamos 504 si Gmail responde lento.
     const recipients = getAdminRecipients();
-    let emailSent = false;
+    let emailQueued = false;
     let emailError: string | undefined;
     if (recipients.length === 0) {
       emailError = "MAIL_TO_ADMIN no está configurado.";
@@ -87,10 +91,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
       after(() => sendNewVisitRequestEmail({ ...visit, id: visit.id })
         .then(() => console.log(`[q/visita] notificación enviada a ${recipients.length} administrador(es)`))
         .catch((e) => console.error("[q/visita] no se pudo notificar a administradores:", e)));
-      emailSent = true;
+      emailQueued = true;
     }
 
-    return NextResponse.json({ ok: true, id: visit.id, emailSent, emailError });
+    return NextResponse.json({ ok: true, id: visit.id, emailSent: false, emailQueued, emailError });
   } catch (e) {
     console.error("[q/visita] error creando solicitud:", e);
     return NextResponse.json({ error: "No se pudo registrar la solicitud." }, { status: 500 });
