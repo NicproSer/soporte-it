@@ -1,6 +1,7 @@
 import "server-only";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@prisma/client";
 
 export const SESSION_COOKIE = "soporteit_session";
@@ -45,13 +46,14 @@ export async function getSession(): Promise<SessionPayload | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, getSecret());
-    return {
-      sub: String(payload.sub),
-      email: String(payload.email ?? ""),
-      name: String(payload.name ?? ""),
-      role: (payload.role as UserRole) ?? "TECHNICIAN",
-    };
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"], requiredClaims: ["sub", "iat", "exp"] });
+    if (typeof payload.sub !== "string" || !/^[a-f0-9]{24}$/i.test(payload.sub)) return null;
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, name: true, role: true },
+    });
+    if (!user || (user.role !== "ADMIN" && user.role !== "TECHNICIAN")) return null;
+    return { sub: user.id, email: user.email, name: user.name, role: user.role };
   } catch {
     return null;
   }
