@@ -180,17 +180,18 @@ model Site {
 }
 
 model Intervention {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  equipmentId String    @db.ObjectId
-  equipment   Equipment @relation(fields: [equipmentId], references: [id])
-  technicianId String   @db.ObjectId
-  technician  User      @relation(fields: [technicianId], references: [id])
-  visitRequestId String? @db.ObjectId
+  id             String        @id @default(auto()) @map("_id") @db.ObjectId
+  equipmentId    String        @db.ObjectId
+  equipment      Equipment     @relation(fields: [equipmentId], references: [id])
+  technicianId   String        @db.ObjectId
+  technician     User          @relation(fields: [technicianId], references: [id])
+  visitRequestId String?       @db.ObjectId
   visitRequest   VisitRequest? @relation(fields: [visitRequestId], references: [id])
-  type        String
-  description String
-  performedAt DateTime  @default(now())
-  createdAt   DateTime  @default(now())
+  type           String
+  description    String
+  publicSummary  String?
+  performedAt    DateTime      @default(now())
+  createdAt      DateTime      @default(now())
 }
 
 model VisitRequest {
