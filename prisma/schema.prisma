@@ -243,3 +243,17 @@ model RateLimitBucket {
   expiresAt DateTime
   @@index([expiresAt])
 }
+
+model EquipmentSecret {
+  id String @id @map("_id") @db.ObjectId
+  encrypted String
+  updatedAt DateTime @updatedAt
+}
+model CredentialAudit {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  equipmentId String @db.ObjectId
+  actorId String @db.ObjectId
+  action String
+  createdAt DateTime @default(now())
+  @@index([equipmentId, createdAt])
+}
