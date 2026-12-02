@@ -187,12 +187,12 @@ model Intervention {
   technician     User          @relation(fields: [technicianId], references: [id])
   visitRequestId String?       @db.ObjectId
   visitRequest   VisitRequest? @relation(fields: [visitRequestId], references: [id])
-  type        String
-  description String
-  performedAt DateTime  @default(now())
-  createdAt   DateTime  @default(now())
+  type           String
+  description    String
+  publicSummary  String?
+  performedAt    DateTime      @default(now())
+  createdAt      DateTime      @default(now())
 }
-
 model VisitRequest {
   id                  String      @id @default(auto()) @map("_id") @db.ObjectId
   customerName        String
