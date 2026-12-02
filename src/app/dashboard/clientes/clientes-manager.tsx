@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { alerts } from "@/lib/alerts";
+import SiteMap from "@/components/site-map";
 import { MapPin, Plus, Save, LocateFixed, ExternalLink, Building2, Mail, Pencil, Trash2, X, AlertTriangle, Search } from "lucide-react";
 
 type Equipment = { id: string; name: string; category: string; brand?: string | null; model?: string | null; serialNumber?: string | null; status: string; location?: string | null; siteId?: string | null; label: { uid: string } };
@@ -18,6 +20,7 @@ export default function ClientesManager() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [customerOpen,setCustomerOpen]=useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [customerForm, setCustomerForm] = useState({ name: "", email: "", phone: "" });
   const [branchFor, setBranchFor] = useState<string | null>(null);
@@ -48,12 +51,13 @@ export default function ClientesManager() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "No se pudo completar la operación.");
       await load();
+      await alerts.fire({icon:"success",title:"Operación completada",text:"Los cambios se guardaron correctamente."});
       return true;
-    } catch (e) { setError(e instanceof Error ? e.message : "Error al guardar."); return false;; }
+    } catch (e) { await alerts.fire({icon:"error",title:"No se pudo guardar",text:e instanceof Error ? e.message : "Error al guardar."}); return false; }
     finally { setBusy(false); }
   }
   function startEdit(c: Customer) {
-    setEditing(c.id); setCustomerForm({ name: c.name, email: c.email, phone: c.phone ?? "" });
+    setCustomerOpen(true); setEditing(c.id); setCustomerForm({ name: c.name, email: c.email, phone: c.phone ?? "" });
   }
   function requestCustomerSave(e: React.FormEvent) {
     e.preventDefault();
@@ -61,7 +65,7 @@ export default function ClientesManager() {
   }
   async function commitCustomer() {
     const ok = await send(editing ? `/api/clientes/${editing}` : "/api/clientes", editing ? "PUT" : "POST", customerForm);
-    if (ok) { setEditing(null); setCustomerForm({ name: "", email: "", phone: "" }); setConfirmation(null); }
+    if (ok) { setCustomerOpen(false); setEditing(null); setCustomerForm({ name: "", email: "", phone: "" }); setConfirmation(null); }
   }
   function requestBranchSave(e: React.FormEvent) {
     e.preventDefault();
@@ -109,16 +113,17 @@ export default function ClientesManager() {
   });
 
   return <div style={{ display: "grid", gap: 18 }}>
-    <section className="card">
+    <button style={button} onClick={()=>{setEditing(null);setCustomerForm({name:"",email:"",phone:""});setCustomerOpen(true);}}><Plus size={15}/>Registrar cliente</button>
+    {customerOpen && <div style={overlay}><section role="dialog" aria-modal="true" style={{...modal,maxWidth:680,maxHeight:"90vh",overflowY:"auto"}}>
       <h2 className="section-title">{editing ? "Editar cliente" : "Registrar cliente"}</h2>
       <p className="muted" style={{ marginBottom: 14 }}>El correo principal identifica al cliente. Cada sucursal tendrá su propio correo de contacto para notificaciones.</p>
       <form onSubmit={requestCustomerSave} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
         <label><span className="field-label">Nombre / razón social *</span><input required style={input} value={customerForm.name} onChange={e => setCustomerForm(v => ({...v,name:e.target.value}))} /></label>
         <label><span className="field-label">Correo principal *</span><input required type="email" style={input} value={customerForm.email} onChange={e => setCustomerForm(v => ({...v,email:e.target.value}))} /></label>
         <label><span className="field-label">Teléfono general</span><input style={input} value={customerForm.phone} onChange={e => setCustomerForm(v => ({...v,phone:e.target.value}))} /></label>
-        <div style={{ display: "flex", alignItems: "end", gap: 8 }}><button style={button} disabled={busy}><Save size={15}/>{editing ? "Guardar cambios" : "Crear cliente"}</button>{editing && <button type="button" onClick={() => {setEditing(null);setCustomerForm({name:"",email:"",phone:""});}} style={{...button,background:"#64748b"}}>Cancelar</button>}</div>
+        <div style={{ display: "flex", alignItems: "end", gap: 8 }}><button style={button} disabled={busy}><Save size={15}/>{editing ? "Guardar cambios" : "Crear cliente"}</button>{<button type="button" onClick={() => {setCustomerOpen(false);setEditing(null);setCustomerForm({name:"",email:"",phone:""});}} style={{...button,background:"#64748b"}}>Cancelar</button>}</div>
       </form>
-    </section>
+    </section></div>}
     {error && <div className="generate-status" role="alert">{error}</div>}
     {!loading && customers.length > 0 && <section className="card" style={{padding:14}}>
       <label style={{display:"flex",alignItems:"center",gap:10,border:"1px solid #cbd5e1",borderRadius:10,padding:"0 12px",background:"#fff"}}>
@@ -148,13 +153,13 @@ export default function ClientesManager() {
             </div>}
           </div>;
         })()}
-        {b.sites.map(s => <div key={s.id} style={{background:"#f8fafc",borderRadius:10,padding:12,marginTop:9}}><strong>{s.name}</strong><div className="muted" style={{fontSize:12,marginTop:3}}>{s.address}</div>{s.directions && <div className="muted" style={{fontSize:12,marginTop:3}}>Referencia: {s.directions}</div>}{s.latitude != null && s.longitude != null ? <a href={`https://www.google.com/maps?q=${s.latitude},${s.longitude}`} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",gap:5,marginTop:7,color:"#1456c0",fontSize:12,fontWeight:700}}><MapPin size={13}/>Ver GPS en Maps <ExternalLink size={12}/></a> : <span className="muted" style={{fontSize:12}}>GPS pendiente</span>}</div>)}
+        {b.sites.map(s => <div key={s.id} style={{background:"#f8fafc",borderRadius:10,padding:12,marginTop:9}}><strong>{s.name}</strong><div className="muted" style={{fontSize:12,marginTop:3}}>{s.address}</div>{s.directions && <div className="muted" style={{fontSize:12,marginTop:3}}>Referencia: {s.directions}</div>}{s.latitude != null && s.longitude != null ? <a href={`https://www.openstreetmap.org/?mlat=${s.latitude}&mlon=${s.longitude}#map=18/${s.latitude}/${s.longitude}`} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",gap:5,marginTop:7,color:"#1456c0",fontSize:12,fontWeight:700}}><MapPin size={13}/>Ver GPS en OpenStreetMap <ExternalLink size={12}/></a> : <span className="muted" style={{fontSize:12}}>GPS pendiente</span>}</div>)}
         {siteFor === b.id && <form onSubmit={saveSite} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:9,marginTop:12,padding:12,background:"#f1f5f9",borderRadius:10}}>
           <label><span className="field-label">Nombre del sitio *</span><input required style={input} value={siteForm.name} onChange={e=>setSiteForm(v=>({...v,name:e.target.value}))} placeholder="Casa matriz, bodega…"/></label>
           <label><span className="field-label">Dirección *</span><input required style={input} value={siteForm.address} onChange={e=>setSiteForm(v=>({...v,address:e.target.value}))}/></label>
           <label><span className="field-label">Latitud</span><input style={input} value={siteForm.latitude} onChange={e=>setSiteForm(v=>({...v,latitude:e.target.value}))}/></label>
           <label><span className="field-label">Longitud</span><input style={input} value={siteForm.longitude} onChange={e=>setSiteForm(v=>({...v,longitude:e.target.value}))}/></label>
-          <label style={{gridColumn:"1/-1"}}><span className="field-label">Referencias para llegar</span><input style={input} value={siteForm.directions} onChange={e=>setSiteForm(v=>({...v,directions:e.target.value}))} placeholder="Entrada por calle lateral, recepción…"/></label>
+          <div style={{gridColumn:"1/-1"}}><SiteMap latitude={siteForm.latitude.trim() && Number.isFinite(Number(siteForm.latitude)) && Math.abs(Number(siteForm.latitude))<=90 ? Number(siteForm.latitude):null} longitude={siteForm.longitude.trim() && Number.isFinite(Number(siteForm.longitude)) && Math.abs(Number(siteForm.longitude))<=180 ? Number(siteForm.longitude):null} onPick={(lat,lon)=>setSiteForm(v=>({...v,latitude:String(lat),longitude:String(lon)}))}/></div><label style={{gridColumn:"1/-1"}}><span className="field-label">Referencias para llegar</span><input style={input} value={siteForm.directions} onChange={e=>setSiteForm(v=>({...v,directions:e.target.value}))} placeholder="Entrada por calle lateral, recepción…"/></label>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",gridColumn:"1/-1"}}><button type="button" onClick={locate} style={{...button,background:"#0f766e"}}><LocateFixed size={14}/>Usar mi ubicación GPS</button><button disabled={busy} style={button}><Save size={14}/>Guardar sitio</button><button type="button" onClick={()=>setSiteFor(null)} style={{...button,background:"#64748b"}}>Cancelar</button></div>
         </form>}
         {branchEditing === b.id && <form onSubmit={requestBranchSave} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:9,marginTop:12,padding:12,background:"#f1f5f9",borderRadius:10}}>
@@ -173,7 +178,7 @@ export default function ClientesManager() {
         <div style={{display:"flex",gap:8,alignItems:"end"}}><button disabled={busy} style={button}><Save size={14}/>Guardar sucursal</button><button type="button" onClick={()=>setBranchFor(null)} style={{...button,background:"#64748b"}}>Cancelar</button></div>
       </form> : <button onClick={()=>{setBranchFor(c.id);setBranchEditing(null);setBranchForm({name:"",contactName:"",contactEmail:"",contactPhone:""});}} style={{...button,marginTop:14}}><Plus size={14}/>Agregar sucursal</button>}
     </section>)}
-    {confirmation && <div style={overlay} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget && !busy)setConfirmation(null);}}><section role="dialog" aria-modal="true" aria-labelledby="confirm-title" style={modal}>
+    {confirmation && <div style={{...overlay,zIndex:1001}} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget && !busy)setConfirmation(null);}}><section role="dialog" aria-modal="true" aria-labelledby="confirm-title" style={modal}>
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}><span style={{width:38,height:38,borderRadius:12,background:confirmation.kind.includes("delete")?"#fff1f2":"#eaf1fb",display:"grid",placeItems:"center",color:confirmation.kind.includes("delete")?"#be123c":"#1456c0"}}>{confirmation.kind.includes("delete")?<AlertTriangle size={19}/>:<Save size={19}/>}</span><h3 id="confirm-title" style={{margin:0,fontSize:18,color:"#102a43"}}>{confirmation.title}</h3></div>
       <p style={{fontSize:14,lineHeight:1.6,color:"#526579",margin:"0 0 20px"}}>{confirmation.description}</p>
       <div style={{display:"flex",justifyContent:"flex-end",gap:9,flexWrap:"wrap"}}><button disabled={busy} onClick={()=>setConfirmation(null)} style={{...button,background:"#e8edf3",color:"#334155"}}><X size={14}/>Cancelar</button><button disabled={busy} onClick={()=>confirmation.kind==="customer-save"?void commitCustomer():confirmation.kind==="branch-save"?void commitBranch():void commitDelete()} style={{...button,background:confirmation.kind.includes("delete")?"#be123c":"#1456c0"}}>{busy?"Procesando…":confirmation.kind.includes("delete")?"Sí, eliminar":"Sí, confirmar"}</button></div>
