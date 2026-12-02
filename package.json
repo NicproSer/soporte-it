@@ -27,7 +27,9 @@
     "react-dom": "^19.1.0",
     "react-icons": "^5.7.0",
     "svg-to-pdfkit": "^0.1.8",
-    "zod": "^3.25.0"
+    "zod": "^3.25.0",
+    "leaflet": "^1.9.4",
+    "sweetalert2": "^11.26.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -40,6 +42,7 @@
     "@types/svg-to-pdfkit": "^0.1.4",
     "prisma": "^6.19.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "@types/leaflet": "^1.9.20"
   }
 }
