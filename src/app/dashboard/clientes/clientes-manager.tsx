@@ -112,7 +112,7 @@ export default function ClientesManager() {
     return searchable.includes(normalizedSearch);
   });
 
-  return <div style={{ display: "grid", gap: 18 }}>
+  return <div style={{ display: "grid", gap: 18 }}><style>{".support-alert-container{z-index:2000!important}"}</style>
     <button style={button} onClick={()=>{setEditing(null);setCustomerForm({name:"",email:"",phone:""});setCustomerOpen(true);}}><Plus size={15}/>Registrar cliente</button>
     {customerOpen && <div style={overlay}><section role="dialog" aria-modal="true" style={{...modal,maxWidth:680,maxHeight:"90vh",overflowY:"auto"}}>
       <h2 className="section-title">{editing ? "Editar cliente" : "Registrar cliente"}</h2>
