@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DirectVisitForm from "@/components/direct-visit-form";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, Filter, MapPin, UserRound, Wrench } from "lucide-react";
 import type { Prisma, VisitStatus } from "@prisma/client";
@@ -130,7 +131,7 @@ export default async function VisitsManagementPage({
           <h1 className="h1">Gestión de visitas</h1>
           <p className="muted">Organiza solicitudes, asigna técnicos, confirma fechas y registra el cierre de cada servicio.</p>
         </div>
-        <div className="visits-page-actions">
+        <div className="visits-page-actions"><DirectVisitForm/>
           <Link href="/calendario" className="home-login-button"><CalendarDays size={16} /> Ver calendario</Link>
           <span className="avatar" title={session.email}>{session.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>
         </div>
@@ -171,8 +172,8 @@ export default async function VisitsManagementPage({
             {visits.map((visit) => {
               const meta = statusMeta[visit.status] ?? { label: visit.status, tone: "gray" };
               const effectiveDate = visit.status === "RESCHEDULE_REQUESTED" ? visit.customerSuggestedDate : visit.proposedDate ?? visit.preferredDate;
-              const confirmationDate = visit.status === "AWAITING_CONFIRMATION" ? visit.proposedDate : visit.customerSuggestedDate;
-              const canConfirm = Boolean(confirmationDate) && (visit.status === "AWAITING_CONFIRMATION" || visit.status === "RESCHEDULE_REQUESTED");
+              const confirmationDate = visit.status === "PENDING" ? visit.preferredDate : visit.status === "AWAITING_CONFIRMATION" ? visit.proposedDate : visit.customerSuggestedDate;
+              const canConfirm = Boolean(confirmationDate && confirmationDate > new Date()) && ["PENDING","AWAITING_CONFIRMATION","RESCHEDULE_REQUESTED"].includes(visit.status);
               const canClose = visit.status === "CONFIRMED" && (!effectiveDate || effectiveDate <= new Date());
               const scheduledInFuture = visit.status === "CONFIRMED" && Boolean(effectiveDate && effectiveDate > new Date());
               const isClosed = ["COMPLETED", "CANCELLED", "REJECTED"].includes(visit.status);
@@ -186,7 +187,7 @@ export default async function VisitsManagementPage({
                       </div>
                       <span className={`pill ${meta.tone}`}>{meta.label}</span>
                     </div>
-                    <p className="visit-issue">{visit.issueDescription}</p>
+                    {visit.origin==="DIRECT"&&<span className="pill blue">Registro directo</span>}{visit.outcome&&visit.outcome!=="RESOLVED"&&<span className="pill amber">Requiere seguimiento</span>}<p className="visit-issue">{visit.issueDescription}</p>
                     <div className="visit-meta-grid">
                       <span><MapPin size={14} />{visit.address}</span>
                       <span><CalendarClock size={14} />{formatDate(effectiveDate)}</span>
@@ -197,14 +198,14 @@ export default async function VisitsManagementPage({
                     {visit.proposedMessage ? <div className="item-sub">Mensaje enviado al cliente: {visit.proposedMessage}</div> : null}
                     {visit.completionNotes ? <div className="visit-customer-note">Resultado: {visit.completionNotes}</div> : null}
                     <div className="visit-card-footer">
-                      <span className="item-sub">Solicitud creada: {formatDate(visit.createdAt)}</span>
+                      <span className="item-sub">Registro creado: {formatDate(visit.createdAt)}</span>
                       {visit.acceptedBy ? <span className="item-sub">Confirmada por: {visit.acceptedBy.name}</span> : null}
                     </div>
                   </div>
                   <div className="visit-management-actions">
                     {session.role === "ADMIN" && !isClosed ? <VisitAssignmentSelect visitId={visit.id} assignedToId={visit.assignedToId} technicians={technicians} /> : null}
                     {canConfirm ? <AcceptDateButton visitId={visit.id} suggestedDate={confirmationDate!.toISOString()} /> : null}
-                    {session.role === "ADMIN" && !isClosed && !canClose && visit.status !== "AWAITING_CONFIRMATION" ? <ProposeDateForm visitId={visit.id} status={visit.status} customerName={visit.customerName} /> : null}
+                    {["PENDING","PROPOSED","RESCHEDULE_REQUESTED"].includes(visit.status) ? <ProposeDateForm visitId={visit.id} status={visit.status} customerName={visit.customerName} /> : null}
                     {canClose ? <CloseTicketForm visitId={visit.id} customerName={visit.customerName} needsEquipment={!visit.equipment} /> : null}
                     {scheduledInFuture ? <span className="item-sub">Visita programada. El cierre estará disponible después de la fecha agendada.</span> : null}
                     {isClosed ? <span className="item-sub">Esta solicitud está cerrada.</span> : null}
