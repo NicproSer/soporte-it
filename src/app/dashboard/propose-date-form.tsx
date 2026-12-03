@@ -1,4 +1,5 @@
 "use client";
+import {venezuelaInput,venezuelaToISO} from "@/lib/visit-time";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,7 @@ export default function ProposeDateForm({ visitId, status, customerName }: Props
       const res = await fetch("/api/admin/visitas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitId, proposedDate: new Date(date).toISOString(), message }),
+        body: JSON.stringify({ visitId, proposedDate: venezuelaToISO(date), message }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -66,8 +67,8 @@ export default function ProposeDateForm({ visitId, status, customerName }: Props
       {open ? (
         <form onSubmit={propose} className="propose-form">
           <label className="form-field" style={{ display: "block" }}>
-            <span className="field-label">Día y hora propuestos *</span>
-            <input required type="datetime-local" value={date} min={new Date().toISOString().slice(0, 16)} onChange={(e) => setDate(e.target.value)} />
+            <span className="field-label">Día y hora propuestos (Venezuela) *</span>
+            <input required type="datetime-local" value={date} min={venezuelaInput()} onChange={(e) => setDate(e.target.value)} />
           </label>
           <label className="form-field" style={{ display: "block", marginTop: 8 }}>
             <span className="field-label">Mensaje para el cliente (opcional)</span>
