@@ -17,7 +17,7 @@ const schema = z.object({
   customerPhone: z.string().trim().max(40).optional().or(z.literal("")),
   address: z.string().trim().min(5, "Indica la dirección del sitio.").max(250),
   issueDescription: z.string().trim().min(10, "Describe el problema con al menos 10 caracteres.").max(2000),
-  preferredDate: z.coerce.date().optional().nullable(),
+  preferredDate: z.coerce.date().refine(d=>d.getTime()>Date.now(),"Selecciona una fecha y hora futuras.").optional().nullable(),
 });
 
 /**
