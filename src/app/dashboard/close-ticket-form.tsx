@@ -1,4 +1,5 @@
 "use client";
+import {venezuelaInput,venezuelaToISO} from "@/lib/visit-time";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -76,8 +77,8 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
         body: JSON.stringify({
           visitId,
           outcome,publicNotes,notify,
-          arrival:outcome!=="NOT_PERFORMED"&&arrival?new Date(arrival).toISOString():undefined,
-          departure:outcome!=="NOT_PERFORMED"&&departure?new Date(departure).toISOString():undefined,
+          arrival:outcome!=="NOT_PERFORMED"&&arrival?venezuelaToISO(arrival):undefined,
+          departure:outcome!=="NOT_PERFORMED"&&departure?venezuelaToISO(departure):undefined,
           notes,
           interventionType: type,
           equipmentId: needsEquipment && selectedDevice ? selectedDevice : undefined,
@@ -138,7 +139,7 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
       ) : (
         <form onSubmit={close} className="propose-form">
           <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.filter(o=>!scheduledInFuture||o==="NOT_PERFORMED").map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
-          {outcome!=="NOT_PERFORMED"&&<div className="field-grid"><label>Llegada<input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida<input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
+          {outcome!=="NOT_PERFORMED"&&<div className="field-grid"><label>Llegada (Venezuela)<input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida (Venezuela)<input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
           {technical&&<label className="form-field"><span className="field-label">Tipo de servicio *</span><input required maxLength={80} value={type} onChange={e=>setType(e.target.value)}/></label>}
           {needsEquipment ? (
             <div className="form-field" style={{ display: "block", marginTop: 8 }}>
