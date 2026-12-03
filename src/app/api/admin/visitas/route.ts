@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { sendProposalToClientEmail, sendAdminAcceptedClientDateEmail } from "@/lib/mail";
 
 const schema = z.object({
-  visitId: z.string().min(1),
+  visitId: z.string().regex(/^[a-f0-9]{24}$/i),
   proposedDate: z.coerce.date().refine((d) => d.getTime() > Date.now() - 60_000, "La fecha propuesta debe ser futura."),
   message: z.string().trim().max(500).optional(),
 });
@@ -16,7 +16,7 @@ const schema = z.object({
 /** El administrador propone un día/hora; se envía correo al cliente con opciones aceptar/rechazar/proponer. */
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session || session.role !== "ADMIN") {
+  if (!session || !["ADMIN","TECHNICIAN"].includes(session.role)) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
 
@@ -29,7 +29,8 @@ export async function POST(req: Request) {
 
     const visit = await prisma.visitRequest.findUnique({ where: { id: visitId } });
     if (!visit) return NextResponse.json({ error: "Solicitud no encontrada." }, { status: 404 });
-    if (["CONFIRMED", "COMPLETED", "CANCELLED"].includes(visit.status)) {
+    if(session.role==="TECHNICIAN" && visit.assignedToId!==session.sub)return NextResponse.json({error:"Visita no asignada."},{status:403});
+    if (!["PENDING","PROPOSED","RESCHEDULE_REQUESTED"].includes(visit.status)) {
       return NextResponse.json({ error: "Esta solicitud ya está cerrada." }, { status: 409 });
     }
 
@@ -38,8 +39,8 @@ export async function POST(req: Request) {
     const rejectToken = crypto.randomBytes(24).toString("hex");
     const proposeToken = crypto.randomBytes(24).toString("hex");
 
-    const updated = await prisma.visitRequest.update({
-      where: { id: visitId },
+    const claimed = await prisma.visitRequest.updateMany({
+      where: { id: visitId,status:visit.status,updatedAt:visit.updatedAt,...(session.role==="TECHNICIAN"?{assignedToId:session.sub}:{}) },
       data: {
         proposedDate,
         proposedMessage: message || null,
@@ -51,6 +52,8 @@ export async function POST(req: Request) {
       },
     });
 
+    if(claimed.count!==1)return NextResponse.json({error:"La solicitud cambió. Actualiza el panel."},{status:409});
+    const updated=visit;
     // El estado PROPOSED ya quedó guardado en la BD. El correo al cliente se
     // envía EN SEGUNDO PLANO para que la petición no quede esperando a Gmail
     // (causa típica de los errores 504 cuando el SMTP responde lento).
@@ -59,7 +62,7 @@ export async function POST(req: Request) {
     after(() => sendProposalToClientEmail({
       id: updated.id,
       customerName: updated.customerName,
-      customerEmail: updated.customerEmail,
+      customerEmail: updated.contactEmail || updated.customerEmail,
       proposedDate,
       proposedMessage: message,
       acceptToken,
@@ -83,7 +86,7 @@ export async function POST(req: Request) {
   }
 }
 
-const acceptSchema = z.object({ visitId: z.string().min(1) });
+const acceptSchema = z.object({ visitId: z.string().regex(/^[a-f0-9]{24}$/i) });
 
 /** El admin/técnico ACEPTA la fecha que propuso el cliente: la visita pasa a
  *  CONFIRMADA en ese día, queda registrado quién aceptó y se avisa al cliente. */
@@ -104,11 +107,11 @@ export async function PATCH(req: Request) {
       ? visit.proposedDate
       : visit.status === "RESCHEDULE_REQUESTED"
         ? visit.customerSuggestedDate
-        : null;
+        : visit.status === "PENDING" ? visit.preferredDate : null;
     if (session.role === "TECHNICIAN" && visit.assignedToId !== session.sub) {
       return NextResponse.json({ error: "Esta visita no está asignada a tu usuario." }, { status: 403 });
     }
-    if (!dateToConfirm) {
+    if (!dateToConfirm || dateToConfirm.getTime()<Date.now()) {
       return NextResponse.json({ error: "No hay una fecha aceptada o sugerida pendiente de confirmar." }, { status: 409 });
     }
     if (["CONFIRMED", "COMPLETED", "CANCELLED", "REJECTED"].includes(visit.status)) {
@@ -119,18 +122,23 @@ export async function PATCH(req: Request) {
       where: {
         id: visitId,
         status: visit.status,
+        updatedAt:visit.updatedAt,
         ...(session.role === "TECHNICIAN" ? { assignedToId: session.sub } : {}),
       },
       data: {
         status: "CONFIRMED",
         // La fecha del cliente pasa a ser la fecha oficial de la visita.
         proposedDate: dateToConfirm,
+        assignedToId:visit.assignedToId??session.sub,
+        assignedAt:visit.assignedAt??new Date(),
         acceptedById: session.sub,
         acceptedAt: new Date(),
         // Los enlaces de respuesta del correo anterior dejan de ser válidos.
         acceptToken: null,
         rejectToken: null,
         proposeToken: null,
+        tokenExpiresAt:null,
+        responseTokenHash:null,
       },
     });
     if (claimed.count !== 1) {
@@ -140,7 +148,7 @@ export async function PATCH(req: Request) {
     after(() => sendAdminAcceptedClientDateEmail({
       id: visit.id,
       customerName: visit.customerName,
-      customerEmail: visit.customerEmail,
+      customerEmail: visit.contactEmail || visit.customerEmail,
       confirmedDate: dateToConfirm,
     })
       .then(() => console.log(`[admin/visitas] confirmación enviada a ${visit.customerEmail}`))
