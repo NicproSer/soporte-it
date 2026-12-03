@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {closureCopy,isClosureOutcome} from "@/lib/visit-outcomes";
+import ClosureRetry from "./closure-retry";
 import DirectVisitForm from "@/components/direct-visit-form";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, Filter, MapPin, UserRound, Wrench } from "lucide-react";
@@ -187,7 +189,7 @@ export default async function VisitsManagementPage({
                       </div>
                       <span className={`pill ${meta.tone}`}>{meta.label}</span>
                     </div>
-                    {visit.origin==="DIRECT"&&<span className="pill blue">Registro directo</span>}{visit.outcome&&visit.outcome!=="RESOLVED"&&<span className="pill amber">Requiere seguimiento</span>}<p className="visit-issue">{visit.issueDescription}</p>
+                    {visit.origin==="DIRECT"&&<span className="pill blue">Registro directo</span>}{visit.outcome&&["PARTIAL","FOLLOW_UP","REPLACEMENT"].includes(visit.outcome)&&<span className="pill amber">Requiere seguimiento</span>}<p className="visit-issue">{visit.issueDescription}</p>
                     <div className="visit-meta-grid">
                       <span><MapPin size={14} />{visit.address}</span>
                       <span><CalendarClock size={14} />{formatDate(effectiveDate)}</span>
@@ -196,7 +198,7 @@ export default async function VisitsManagementPage({
                     </div>
                     {visit.customerSuggestedDate && visit.status === "RESCHEDULE_REQUESTED" ? <div className="visit-customer-note">Nueva fecha sugerida por el cliente: <strong>{formatDate(visit.customerSuggestedDate)}</strong>{visit.customerNote ? <span> · {visit.customerNote}</span> : null}</div> : null}
                     {visit.proposedMessage ? <div className="item-sub">Mensaje enviado al cliente: {visit.proposedMessage}</div> : null}
-                    {visit.completionNotes ? <div className="visit-customer-note">Resultado: {visit.completionNotes}</div> : null}
+                    {isClosureOutcome(visit.outcome)&&<div className="item-sub">Resultado de visita: {closureCopy[visit.outcome].label}</div>}{visit.completionNotes ? <div className="visit-customer-note">Resultado: {visit.completionNotes}</div> : null}
                     <div className="visit-card-footer">
                       <span className="item-sub">Registro creado: {formatDate(visit.createdAt)}</span>
                       {visit.acceptedBy ? <span className="item-sub">Confirmada por: {visit.acceptedBy.name}</span> : null}
@@ -208,7 +210,7 @@ export default async function VisitsManagementPage({
                     {["PENDING","PROPOSED","RESCHEDULE_REQUESTED"].includes(visit.status) ? <ProposeDateForm visitId={visit.id} status={visit.status} customerName={visit.customerName} /> : null}
                     {canClose ? <CloseTicketForm visitId={visit.id} customerName={visit.customerName} needsEquipment={!visit.equipment} /> : null}
                     {scheduledInFuture ? <span className="item-sub">Visita programada. El cierre estará disponible después de la fecha agendada.</span> : null}
-                    {isClosed ? <span className="item-sub">Esta solicitud está cerrada.</span> : null}
+                    {isClosed && visit.closureEmailStatus && <ClosureRetry visitId={visit.id} status={visit.closureEmailStatus}/>}{isClosed ? <span className="item-sub">Esta solicitud está cerrada.</span> : null}
                     {visit.status === "CONFIRMED" ? <a className="btn-ghost small" href={`/api/visitas/${visit.id}/calendar`} download>Añadir al calendario (.ics)</a> : null}
                   </div>
                 </article>
