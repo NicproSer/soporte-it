@@ -1,5 +1,6 @@
 "use client";
 
+import { alerts } from "@/lib/alerts";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, Loader2 } from "lucide-react";
@@ -26,6 +27,8 @@ export default function AcceptDateButton({ visitId, suggestedDate }: Props) {
     new Date(suggestedDate).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
   async function accept() {
+    const answer=await alerts.fire({title:"Confirmar visita",text:"Se aceptará el horario indicado y se notificará al cliente.",icon:"question",showCancelButton:true});
+    if(!answer.isConfirmed)return;
     setBusy(true);
     setError(null);
     try {
@@ -39,6 +42,7 @@ export default function AcceptDateButton({ visitId, suggestedDate }: Props) {
         setError(data.error ?? "No se pudo aceptar la fecha.");
       } else {
         router.refresh();
+        await alerts.fire({icon:"success",title:"Visita confirmada",text:"Notificación programada para el cliente."});
       }
     } catch {
       setError("Error de conexión.");
