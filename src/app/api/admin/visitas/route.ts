@@ -86,7 +86,7 @@ export async function POST(req: Request) {
   }
 }
 
-const acceptSchema = z.object({ visitId: z.string().regex(/^[a-f0-9]{24}$/i) });
+const acceptSchema = z.object({ visitId: z.string().regex(/^[a-f0-9]{24}$/i), expectedDate:z.string().datetime().optional() });
 
 /** El admin/técnico ACEPTA la fecha que propuso el cliente: la visita pasa a
  *  CONFIRMADA en ese día, queda registrado quién aceptó y se avisa al cliente. */
@@ -111,6 +111,7 @@ export async function PATCH(req: Request) {
     if (session.role === "TECHNICIAN" && visit.assignedToId !== session.sub) {
       return NextResponse.json({ error: "Esta visita no está asignada a tu usuario." }, { status: 403 });
     }
+    if(parsed.data.expectedDate && dateToConfirm?.getTime()!==Date.parse(parsed.data.expectedDate))return NextResponse.json({error:"El horario cambió. Actualiza el panel."},{status:409});
     if (!dateToConfirm || dateToConfirm.getTime()<Date.now()) {
       return NextResponse.json({ error: "No hay una fecha aceptada o sugerida pendiente de confirmar." }, { status: 409 });
     }
