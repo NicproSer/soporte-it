@@ -16,6 +16,8 @@ import { prisma } from "@/lib/prisma";
 import { GenerateLabelsButton, SmtpAdminPanel } from "./actions";
 import ClosureRetry from "./visitas/closure-retry";
 import {closureCopy,isClosureOutcome} from "@/lib/visit-outcomes";
+import VisitWhatsapp from "@/components/visit-whatsapp";
+import {canCloseVisit} from "@/lib/visit-management";
 import CloseTicketForm from "./close-ticket-form";
 import AcceptDateButton from "./accept-date-button";
 import { type MobileNavItem } from "./mobile-nav";
@@ -60,7 +62,7 @@ export default async function DashboardPage() {
       prisma.equipment.count(),
       prisma.visitRequest.count({ where: { status: { in: ["PENDING", "PROPOSED", "AWAITING_CONFIRMATION", "RESCHEDULE_REQUESTED"] } } }),
       prisma.intervention.count(),
-      prisma.visitRequest.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { equipment: true, acceptedBy: true, closedBy: true } }),
+      prisma.visitRequest.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { equipment: {include:{branch:true}}, acceptedBy: true, closedBy: true } }),
       // `label` es opcional (setNull): si se borran las etiquetas de la BD,
       // los equipos quedan sin label y antes esto lanzaba TypeError -> 500.
       prisma.equipment.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { label: true } }).then((rows) => rows.filter((eq) => eq.label !== null)),
@@ -186,9 +188,9 @@ export default async function DashboardPage() {
                         {visit.status==="PENDING"&&(!visit.preferredDate||visit.preferredDate<=new Date())&&<div className="item-sub">Sin horario futuro disponible. Propón una fecha.</div>}
                         {isClosureOutcome(visit.outcome)&&<div className="item-sub">{closureCopy[visit.outcome].label}</div>}
                         {visit.closureEmailStatus&&<ClosureRetry visitId={visit.id} status={visit.closureEmailStatus}/>}
-                        {visit.status === "CONFIRMED" ? (
+                        {canCloseVisit(visit.status) ? (
                           <div style={{ marginTop: 8 }}>
-                            <CloseTicketForm visitId={visit.id} customerName={visit.customerName} needsEquipment={!visit.equipment} scheduledInFuture={Boolean((visit.proposedDate??visit.preferredDate)&& (visit.proposedDate??visit.preferredDate)!>new Date())} />
+                            <VisitWhatsapp branchPhone={visit.equipment?.branch?.contactPhone} branchName={visit.equipment?.branch?.contactName} phone={visit.customerPhone} contactName={visit.contactName||visit.customerName} equipment={visit.equipment?.name} date={visit.proposedDate??visit.preferredDate}/><CloseTicketForm confirmed={visit.status==="CONFIRMED"} visitId={visit.id} customerName={visit.equipment?.branch?.contactEmail?(visit.equipment.branch.contactName||visit.customerName):(visit.contactName||visit.customerName)} needsEquipment={!visit.equipment} scheduledInFuture={Boolean((visit.proposedDate??visit.preferredDate)&& (visit.proposedDate??visit.preferredDate)!>new Date())} />
                           </div>
                         ) : null}
                       </div>
