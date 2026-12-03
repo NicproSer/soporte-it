@@ -14,6 +14,8 @@ import {
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { GenerateLabelsButton, SmtpAdminPanel } from "./actions";
+import ClosureRetry from "./visitas/closure-retry";
+import {closureCopy,isClosureOutcome} from "@/lib/visit-outcomes";
 import CloseTicketForm from "./close-ticket-form";
 import AcceptDateButton from "./accept-date-button";
 import { type MobileNavItem } from "./mobile-nav";
@@ -152,7 +154,7 @@ export default async function DashboardPage() {
                       <div className="item-title">{visit.customerName} · {visit.issueDescription.slice(0, 80)}</div>
                       <div className="item-sub"><UserRound size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> {visit.customerEmail}{visit.customerPhone ? ` · ${visit.customerPhone}` : ""}</div>
                       <div className="item-sub"><MapPin size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> {visit.address}</div>
-                      {visit.preferredDate ? <div className="item-sub"><CalendarClock size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> Prefiere: {visit.preferredDate.toLocaleDateString("es-ES")}</div> : null}
+                      {visit.preferredDate ? <div className="item-sub"><CalendarClock size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> Prefiere: {visit.preferredDate.toLocaleString("es-ES",{timeZone:process.env.APP_TIME_ZONE||"America/Caracas"})}</div> : null}
                       {visit.proposedDate ? <div className="item-sub"><CalendarClock size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> Propuesta enviada: {visit.proposedDate.toLocaleDateString("es-ES")} {visit.proposedDate.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div> : null}
                       {visit.customerSuggestedDate ? <div className="item-sub" style={{ color: "#b3261e" }}><CalendarClock size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> Cliente sugiere: {visit.customerSuggestedDate.toLocaleDateString("es-ES")} {visit.customerSuggestedDate.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}{visit.customerNote ? ` — “${visit.customerNote}”` : ""}</div> : null}
                     </div>
@@ -173,15 +175,20 @@ export default async function DashboardPage() {
                         </div>
                       ) : null}
                       <div style={{ marginTop: 8 }}>
-                        {visit.status === "AWAITING_CONFIRMATION" && visit.proposedDate ? (
+                        {visit.status === "PENDING" && visit.preferredDate && visit.preferredDate > new Date() ? (
+                          <AcceptDateButton visitId={visit.id} suggestedDate={visit.preferredDate.toISOString()} />
+                        ) : visit.status === "AWAITING_CONFIRMATION" && visit.proposedDate && visit.proposedDate > new Date() ? (
                           <AcceptDateButton visitId={visit.id} suggestedDate={visit.proposedDate.toISOString()} />
-                        ) : visit.status === "RESCHEDULE_REQUESTED" && visit.customerSuggestedDate ? (
+                        ) : visit.status === "RESCHEDULE_REQUESTED" && visit.customerSuggestedDate && visit.customerSuggestedDate > new Date() ? (
                           <AcceptDateButton visitId={visit.id} suggestedDate={visit.customerSuggestedDate.toISOString()} />
                         ) : null}
-                        <ProposeDateForm visitId={visit.id} status={visit.status} customerName={visit.customerName} />
-                        {visit.status === "CONFIRMED" && (!visit.proposedDate || visit.proposedDate <= new Date()) ? (
+                        {["PENDING","PROPOSED","RESCHEDULE_REQUESTED"].includes(visit.status)&&<ProposeDateForm visitId={visit.id} status={visit.status} customerName={visit.customerName} />}
+                        {visit.status==="PENDING"&&(!visit.preferredDate||visit.preferredDate<=new Date())&&<div className="item-sub">Sin horario futuro disponible. Propón una fecha.</div>}
+                        {isClosureOutcome(visit.outcome)&&<div className="item-sub">{closureCopy[visit.outcome].label}</div>}
+                        {visit.closureEmailStatus&&<ClosureRetry visitId={visit.id} status={visit.closureEmailStatus}/>}
+                        {visit.status === "CONFIRMED" ? (
                           <div style={{ marginTop: 8 }}>
-                            <CloseTicketForm visitId={visit.id} customerName={visit.customerName} needsEquipment={!visit.equipment} />
+                            <CloseTicketForm visitId={visit.id} customerName={visit.customerName} needsEquipment={!visit.equipment} scheduledInFuture={Boolean((visit.proposedDate??visit.preferredDate)&& (visit.proposedDate??visit.preferredDate)!>new Date())} />
                           </div>
                         ) : null}
                       </div>
