@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, CheckCircle2, Loader2, Link2, XCircle } from "lucide-react";
+import {alerts} from "@/lib/alerts";
+import {outcomes,closureCopy,type ClosureOutcome} from "@/lib/visit-outcomes";
+import { BellRing, CheckCircle2, Loader2, Link2 } from "lucide-react";
 
 type Device = { id: string; name: string; code?: string; location?: string | null };
 
@@ -22,7 +24,11 @@ type Props = {
 export default function CloseTicketForm({ visitId, customerName, needsEquipment = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [completed, setCompleted] = useState(true);
+  const [outcome,setOutcome]=useState<ClosureOutcome>("RESOLVED");
+  const [publicNotes,setPublicNotes]=useState("");
+  const [notify,setNotify]=useState(true);
+  const [arrival,setArrival]=useState("");const [departure,setDeparture]=useState("");
+  const technical=["RESOLVED","PARTIAL","FOLLOW_UP"].includes(outcome);
   const [type, setType] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,12 +68,15 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
     setBusy(true);
     setFeedback(null);
     try {
+      const answer=await alerts.fire({icon:"question",title:"¿Cerrar ticket?",text:closureCopy[outcome].label,showCancelButton:true});if(!answer.isConfirmed)return;
       const res = await fetch("/api/tickets/cerrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           visitId,
-          completed,
+          outcome,publicNotes,notify,
+          arrival:outcome!=="NOT_PERFORMED"&&arrival?new Date(arrival).toISOString():undefined,
+          departure:outcome!=="NOT_PERFORMED"&&departure?new Date(departure).toISOString():undefined,
           notes,
           interventionType: type,
           equipmentId: needsEquipment && selectedDevice ? selectedDevice : undefined,
@@ -78,9 +87,10 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
         setFeedback({ kind: "error", text: data.error ?? "No se pudo cerrar el ticket." });
       } else {
         setFeedback({ kind: "ok", text: `Ticket cerrado. El resultado se registró en el historial del dispositivo.` });
+        await alerts.fire({icon:"success",title:"Ticket cerrado",text:data.notificationQueued?"Correo programado.":"Cierre registrado."});
         setOpen(false);
         setType("");
-        setNotes("");
+        setNotes("");setPublicNotes("");setArrival("");setDeparture("");
         router.refresh();
       }
     } catch {
@@ -126,27 +136,9 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
         </div>
       ) : (
         <form onSubmit={close} className="propose-form">
-          <span className="field-label">¿Se completó la tarea? *</span>
-          <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-            <button
-              type="button"
-              className={`propose-button ${completed ? "send" : "cancel"}`}
-              onClick={() => setCompleted(true)}
-            >
-              <CheckCircle2 size={14} /> Sí, completada
-            </button>
-            <button
-              type="button"
-              className={`propose-button ${!completed ? "cancel" : ""}`}
-              onClick={() => setCompleted(false)}
-            >
-              <XCircle size={14} /> No completada
-            </button>
-          </div>
-          <label className="form-field" style={{ display: "block", marginTop: 10 }}>
-            <span className="field-label">Tipo de servicio *</span>
-            <input required maxLength={80} value={type} onChange={(e) => setType(e.target.value)} placeholder="Ej: Reparación, mantenimiento preventivo…" />
-          </label>
+          <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
+          {outcome!=="NOT_PERFORMED"&&<div className="field-grid"><label>Llegada<input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida<input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
+          {technical&&<label className="form-field"><span className="field-label">Tipo de servicio *</span><input required maxLength={80} value={type} onChange={e=>setType(e.target.value)}/></label>}
           {needsEquipment ? (
             <div className="form-field" style={{ display: "block", marginTop: 8 }}>
               <span className="field-label"><Link2 size={13} style={{ display: "inline", verticalAlign: "-2px" }} /> Enlazar dispositivo (opcional)</span>
@@ -175,9 +167,12 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
             </div>
           ) : null}
           <label className="form-field" style={{ display: "block", marginTop: 8 }}>
-            <span className="field-label">Información / resultado para el historial de {customerName} *</span>
-            <textarea required rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Qué se hizo, repuestos usados, pendientes…" />
+            <span className="field-label">Observaciones internas (no se envían al cliente) *</span>
+            <textarea required minLength={10} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Qué se hizo, repuestos usados, pendientes…" />
           </label>
+          <label className="form-field"><span className="field-label">Observaciones para el cliente (opcional)</span><textarea rows={3} maxLength={2000} value={publicNotes} onChange={e=>setPublicNotes(e.target.value)}/></label>
+          <label><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/> Notificar al cliente</label>
+          {notify&&<div className="card" style={{padding:12,overflowWrap:"anywhere"}}><strong>Vista previa: [Soporte IT] {closureCopy[outcome].subject}</strong><p>Estimado cliente, {customerName}:</p><p>{closureCopy[outcome].body}</p><p>{closureCopy[outcome].label}</p><p style={{whiteSpace:"pre-wrap"}}>{publicNotes}</p><p>Atentamente, Equipo de Soporte IT.</p></div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button className="propose-button send" type="submit" disabled={busy}>
               {busy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} Guardar y cerrar
