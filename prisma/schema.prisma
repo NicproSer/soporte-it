@@ -228,6 +228,7 @@ model VisitRequest {
   closedById          String?       @db.ObjectId
   closedBy            User?         @relation("ClosedVisits", fields: [closedById], references: [id])
   closedAt            DateTime?
+  serviceMode         String?
   origin              String?
   arrivalAt           DateTime?
   departureAt         DateTime?
