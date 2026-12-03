@@ -1,4 +1,5 @@
 "use client";
+import {venezuelaInput,venezuelaToISO} from "@/lib/visit-time";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -43,7 +44,7 @@ export default function RequestVisitForm({ uid, equipmentId, labelCode, equipmen
       customerPhone: String(fd.get("customerPhone") ?? "").trim(),
       address: String(fd.get("address") ?? "").trim(),
       issueDescription: String(fd.get("issueDescription") ?? "").trim(),
-      preferredDate: fd.get("preferredDate") ? new Date(String(fd.get("preferredDate"))).toISOString() : null,
+      preferredDate: fd.get("preferredDate") ? venezuelaToISO(String(fd.get("preferredDate"))) : null,
     };
     try {
       const res = await fetch(`/api/q/${uid}/visita`, {
@@ -119,8 +120,8 @@ export default function RequestVisitForm({ uid, equipmentId, labelCode, equipmen
           <input name="customerPhone" placeholder="+56 9 1234 5678" maxLength={40} style={inputStyle} defaultValue={""} />
         </label>
         <label>
-          <span className="field-label">Fecha y hora preferidas (opcional)</span>
-          <input type="datetime-local" name="preferredDate" min={new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)} style={inputStyle} />
+          <span className="field-label">Fecha y hora preferidas (Venezuela, opcional)</span>
+          <input type="datetime-local" name="preferredDate" min={venezuelaInput()} style={inputStyle} />
         </label>
         <label style={{ gridColumn: "1 / -1" }}>
           <span className="field-label">Dirección del sitio *</span>
