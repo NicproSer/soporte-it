@@ -1,0 +1,9 @@
+.ticket-modal-overlay{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}
+.ticket-modal-panel{background:var(--card,#fff);color:var(--text,#172b43);width:min(100%,680px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;border-radius:16px;box-shadow:0 20px 60px #0003;overflow:hidden;outline:none}
+.ticket-modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 24px;border-bottom:1px solid #dbe4ee}
+.ticket-modal-header h2{font-size:20px;margin:0 0 4px}.ticket-modal-header p{margin:0;overflow-wrap:anywhere}
+.ticket-modal-panel .ticket-modal-form{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin:0;padding:0;border:0;background:transparent;gap:0}
+.ticket-modal-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:20px 24px;display:grid;gap:14px}
+.ticket-modal-body label{min-width:0}.ticket-modal-body input:not([type=checkbox]),.ticket-modal-body select,.ticket-modal-body textarea{max-width:100%;width:100%;box-sizing:border-box}
+.ticket-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid #dbe4ee;flex-shrink:0}
+@media(max-width:600px){.ticket-modal-overlay{padding:8px}.ticket-modal-panel{max-height:calc(100dvh - 16px)}.ticket-modal-header,.ticket-modal-body,.ticket-modal-footer{padding:14px}.ticket-modal-body .field-grid{grid-template-columns:1fr}.ticket-modal-footer button{flex:1}}
