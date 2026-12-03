@@ -9,3 +9,5 @@ export const closureCopy:Record<ClosureOutcome,{label:string;subject:string;body
  NOT_PERFORMED:{label:"Visita no realizada",subject:"Cancelación de visita técnica",body:"La visita programada no pudo realizarse. La solicitud ha sido cancelada."}
 };
 export function isClosureOutcome(v:string|null|undefined):v is ClosureOutcome{return outcomes.some(o=>o===v);}
+
+export function closureMessage(outcome:ClosureOutcome,mode?:string|null){const copy=closureCopy[outcome];if(outcome==="NO_ANSWER"&&mode==="CONTACT_ONLY")return {...copy,subject:"Solicitud técnica sin respuesta",body:"Intentamos contactar con usted para coordinar la atención, pero no obtuvimos respuesta. La solicitud ha sido cerrada. Si requiere asistencia, puede solicitar una nueva visita."};if(mode==="REMOTE")return {...copy,body:copy.body.replace("La visita técnica se realizó","La atención técnica remota se realizó").replace("Se realizó la visita","Se realizó la atención remota")};return copy;}
