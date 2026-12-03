@@ -235,6 +235,10 @@ model VisitRequest {
   workPerformed       String?
   outcome             String?
   followUp            String?
+  closurePublicNotes  String?
+  closureEmailTo      String?
+  closureEmailStatus  String?
+  closureEmailAttemptAt DateTime?
   completionNotes     String?
   equipmentId         String?     @db.ObjectId
   equipment           Equipment?  @relation(fields: [equipmentId], references: [id])
