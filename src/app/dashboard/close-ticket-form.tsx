@@ -4,7 +4,7 @@ import {venezuelaInput,venezuelaToISO} from "@/lib/visit-time";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {alerts} from "@/lib/alerts";
-import {outcomes,closureCopy,type ClosureOutcome} from "@/lib/visit-outcomes";
+import {outcomes,closureCopy,closureMessage,type ClosureOutcome} from "@/lib/visit-outcomes";
 import { BellRing, CheckCircle2, Loader2, Link2 } from "lucide-react";
 
 type Device = { id: string; name: string; code?: string; location?: string | null };
@@ -181,7 +181,7 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
           </label>
           <label className="form-field"><span className="field-label">Observaciones para el cliente (opcional)</span><textarea rows={3} maxLength={2000} value={publicNotes} onChange={e=>setPublicNotes(e.target.value)}/></label>
           <label><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/> Notificar al cliente</label>
-          {notify&&<div className="card" style={{padding:12,overflowWrap:"anywhere"}}><strong>Vista previa: [Soporte IT] {closureCopy[outcome].subject}</strong><p>Estimado cliente, {customerName}:</p><p>{closureCopy[outcome].body}</p><p>{closureCopy[outcome].label}</p><p style={{whiteSpace:"pre-wrap"}}>{publicNotes}</p><p>Atentamente, Equipo de Soporte IT.</p></div>}
+          {notify&&<div className="card" style={{padding:12,overflowWrap:"anywhere"}}><strong>Vista previa: [Soporte IT] {closureMessage(outcome,mode).subject}</strong><p>Estimado cliente, {customerName}:</p><p>{closureMessage(outcome,mode).body}</p><p>{closureCopy[outcome].label}</p><p style={{whiteSpace:"pre-wrap"}}>{publicNotes}</p><p>Atentamente, Equipo de Soporte IT.</p></div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button className="propose-button send" type="submit" disabled={busy}>
               {busy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} Guardar y cerrar
