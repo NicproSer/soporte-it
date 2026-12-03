@@ -13,6 +13,7 @@ type Props = {
   customerName: string;
   /** true si el ticket llegó SIN equipo asociado (se puede enlazar al cerrar). */
   needsEquipment?: boolean;
+  scheduledInFuture?: boolean;
 };
 
 /**
@@ -21,10 +22,10 @@ type Props = {
  * El detalle se enlaza al historial del dispositivo y todo el equipo recibe
  * el resultado por correo.
  */
-export default function CloseTicketForm({ visitId, customerName, needsEquipment = false }: Props) {
+export default function CloseTicketForm({ visitId, customerName, needsEquipment = false, scheduledInFuture = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [outcome,setOutcome]=useState<ClosureOutcome>("RESOLVED");
+  const [outcome,setOutcome]=useState<ClosureOutcome>(scheduledInFuture?"NOT_PERFORMED":"RESOLVED");
   const [publicNotes,setPublicNotes]=useState("");
   const [notify,setNotify]=useState(true);
   const [arrival,setArrival]=useState("");const [departure,setDeparture]=useState("");
@@ -136,7 +137,7 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
         </div>
       ) : (
         <form onSubmit={close} className="propose-form">
-          <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
+          <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.filter(o=>!scheduledInFuture||o==="NOT_PERFORMED").map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
           {outcome!=="NOT_PERFORMED"&&<div className="field-grid"><label>Llegada<input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida<input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
           {technical&&<label className="form-field"><span className="field-label">Tipo de servicio *</span><input required maxLength={80} value={type} onChange={e=>setType(e.target.value)}/></label>}
           {needsEquipment ? (
