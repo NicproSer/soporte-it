@@ -1,11 +1,13 @@
 "use client";
 import {venezuelaInput,venezuelaToISO} from "@/lib/visit-time";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useId } from "react";
+import {createPortal} from "react-dom";
+import "./close-ticket-modal.css";
 import { useRouter } from "next/navigation";
 import {alerts} from "@/lib/alerts";
 import {outcomes,closureCopy,closureMessage,type ClosureOutcome} from "@/lib/visit-outcomes";
-import { BellRing, CheckCircle2, Loader2, Link2 } from "lucide-react";
+import { BellRing, CheckCircle2, Loader2, Link2, X } from "lucide-react";
 
 type Device = { id: string; name: string; code?: string; location?: string | null };
 
@@ -39,6 +41,16 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const modalRef=useRef<HTMLDivElement>(null);
+  const triggerRef=useRef<HTMLButtonElement>(null);
+  const titleId=useId();
+  useEffect(()=>{
+    if(!open)return;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    modalRef.current?.focus();
+    return ()=>{document.body.style.overflow=previous;triggerRef.current?.focus();};
+  },[open]);
   // Enlace de dispositivo para tickets sin equipo asociado.
   const [devices, setDevices] = useState<Device[]>([]);
   const [deviceQuery, setDeviceQuery] = useState("");
@@ -130,18 +142,35 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
 
   return (
     <div className="propose-box">
-      {feedback ? <div className={`generate-status ${feedback.kind === "ok" ? "done" : "error"}`}>{feedback.text}</div> : null}
-      {!open ? (
+      {feedback && !open ? <div className={`generate-status ${feedback.kind === "ok" ? "done" : "error"}`}>{feedback.text}</div> : null}
+      {(
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {confirmed&&<button className="propose-button" onClick={remind} disabled={busy} title="Enviar recordatorio al equipo">
             <BellRing size={14} /> Recordar
           </button>}
-          <button className="propose-button send" onClick={() => setOpen(true)} disabled={busy}>
+          <button ref={triggerRef} type="button" className="propose-button send" onClick={() => {setFeedback(null);setOpen(true);}} disabled={busy}>
             <CheckCircle2 size={14} /> Cerrar ticket
           </button>
         </div>
-      ) : (
-        <form onSubmit={close} className="propose-form">
+      )}
+      {open && createPortal(
+        <div className="ticket-modal-overlay">
+          <div ref={modalRef} className="ticket-modal-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+            onKeyDown={e=>{
+              if(busy)return;
+              if(e.key==="Escape"){e.preventDefault();setOpen(false);}
+              if(e.key==="Tab"){
+                const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]')).filter(el=>el.getClientRects().length>0);
+                const first=items[0],last=items[items.length-1];
+                if(!first)return;
+                if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last.focus();}
+                else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+              }
+            }}>
+            <header className="ticket-modal-header"><div><h2 id={titleId}>Cerrar ticket</h2><p className="muted">{customerName}</p></div><button type="button" className="btn-ghost" aria-label="Cerrar ventana" disabled={busy} onClick={()=>setOpen(false)}><X size={20}/></button></header>
+            <form onSubmit={close} className="propose-form ticket-modal-form">
+              <div className="ticket-modal-body">
+                {feedback?.kind==="error"&&<div role="alert" className="generate-status error">{feedback.text}</div>}
           <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
           {technical&&<label>Modalidad<select value={remote?"REMOTE":"ONSITE"} onChange={e=>setRemote(e.target.value==="REMOTE")}><option value="ONSITE">Presencial</option><option value="REMOTE">Remota</option></select></label>}
           {outcome==="NO_ANSWER"&&<label><input type="checkbox" checked={travel} onChange={e=>setTravel(e.target.checked)}/> Hubo desplazamiento al establecimiento</label>}
@@ -182,15 +211,18 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
           <label className="form-field"><span className="field-label">Observaciones para el cliente (opcional)</span><textarea rows={3} maxLength={2000} value={publicNotes} onChange={e=>setPublicNotes(e.target.value)}/></label>
           <label><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/> Notificar al cliente</label>
           {notify&&<div className="card" style={{padding:12,overflowWrap:"anywhere"}}><strong>Vista previa: [Soporte IT] {closureMessage(outcome,mode).subject}</strong><p>Estimado cliente, {customerName}:</p><p>{closureMessage(outcome,mode).body}</p><p>{closureCopy[outcome].label}</p><p style={{whiteSpace:"pre-wrap"}}>{publicNotes}</p><p>Atentamente, Equipo de Soporte IT.</p></div>}
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              </div>
+          <div className="ticket-modal-footer">
             <button className="propose-button send" type="submit" disabled={busy}>
               {busy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} Guardar y cerrar
             </button>
-            <button className="propose-button cancel" type="button" onClick={() => setOpen(false)}>
+            <button className="propose-button cancel" type="button" disabled={busy} onClick={() => setOpen(false)}>
               Cancelar
             </button>
           </div>
         </form>
+          </div>
+        </div>,document.body
       )}
     </div>
   );
