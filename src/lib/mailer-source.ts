@@ -473,3 +473,9 @@ export async function sendTicketClosedEmail(v: {
   );
   await sendMail(await getTeamRecipients(), `[Soporte IT] Ticket ${v.completed ? "completado" : "no completado"} — ${v.customerName}`, html);
 }
+
+export async function sendClosureCustomerEmail(v:{id:string;customerName:string;email:string;subject:string;body:string;label:string;publicNotes:string}){
+ const safe=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));
+ const html=shell(safe(v.subject),"Resultado de visita técnica",`<p>Estimado cliente, ${safe(v.customerName)}:</p><p>${safe(v.body)}</p><table role="presentation" width="100%">${row("Resultado",safe(v.label))}${v.publicNotes?row("Observaciones",safe(v.publicNotes).replace(/\n/g,"<br/>")):""}</table><p>Atentamente, Equipo de Soporte IT.</p>`,`Referencia: ${safe(v.id)}`);
+ await sendMail([v.email],"[Soporte IT] "+v.subject,html);
+}
