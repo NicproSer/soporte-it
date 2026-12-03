@@ -228,6 +228,13 @@ model VisitRequest {
   closedById          String?       @db.ObjectId
   closedBy            User?         @relation("ClosedVisits", fields: [closedById], references: [id])
   closedAt            DateTime?
+  origin              String?
+  arrivalAt           DateTime?
+  departureAt         DateTime?
+  diagnosis           String?
+  workPerformed       String?
+  outcome             String?
+  followUp            String?
   completionNotes     String?
   equipmentId         String?     @db.ObjectId
   equipment           Equipment?  @relation(fields: [equipmentId], references: [id])
