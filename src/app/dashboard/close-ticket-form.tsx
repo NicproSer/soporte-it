@@ -15,6 +15,7 @@ type Props = {
   /** true si el ticket llegó SIN equipo asociado (se puede enlazar al cerrar). */
   needsEquipment?: boolean;
   scheduledInFuture?: boolean;
+  confirmed?: boolean;
 };
 
 /**
@@ -23,14 +24,17 @@ type Props = {
  * El detalle se enlaza al historial del dispositivo y todo el equipo recibe
  * el resultado por correo.
  */
-export default function CloseTicketForm({ visitId, customerName, needsEquipment = false, scheduledInFuture = false }: Props) {
+export default function CloseTicketForm({ visitId, customerName, needsEquipment = false, scheduledInFuture = false, confirmed = true }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [outcome,setOutcome]=useState<ClosureOutcome>(scheduledInFuture?"NOT_PERFORMED":"RESOLVED");
   const [publicNotes,setPublicNotes]=useState("");
   const [notify,setNotify]=useState(true);
   const [arrival,setArrival]=useState("");const [departure,setDeparture]=useState("");
+  const [remote,setRemote]=useState(false),[travel,setTravel]=useState(false),[diagnosis,setDiagnosis]=useState(""),[work,setWork]=useState(""),[followUp,setFollowUp]=useState("");
   const technical=["RESOLVED","PARTIAL","FOLLOW_UP"].includes(outcome);
+  const mode=technical?(remote?"REMOTE":"ONSITE"):outcome==="NOT_PERFORMED"?"NONE":outcome==="NO_ACCESS"||travel?"TRAVEL_ONLY":"CONTACT_ONLY";
+  const performed=["ONSITE","REMOTE","TRAVEL_ONLY"].includes(mode);
   const [type, setType] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,9 +80,9 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           visitId,
-          outcome,publicNotes,notify,
-          arrival:outcome!=="NOT_PERFORMED"&&arrival?venezuelaToISO(arrival):undefined,
-          departure:outcome!=="NOT_PERFORMED"&&departure?venezuelaToISO(departure):undefined,
+          outcome,publicNotes,notify,serviceMode:mode,diagnosis,work,followUp,
+          arrival:performed&&arrival?venezuelaToISO(arrival):undefined,
+          departure:performed&&departure?venezuelaToISO(departure):undefined,
           notes,
           interventionType: type,
           equipmentId: needsEquipment && selectedDevice ? selectedDevice : undefined,
@@ -88,11 +92,11 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
       if (!res.ok) {
         setFeedback({ kind: "error", text: data.error ?? "No se pudo cerrar el ticket." });
       } else {
-        setFeedback({ kind: "ok", text: `Ticket cerrado. El resultado se registró en el historial del dispositivo.` });
+        setFeedback({ kind: "ok", text: `Ticket cerrado. El resultado se guardó correctamente.` });
         await alerts.fire({icon:"success",title:"Ticket cerrado",text:data.notificationQueued?"Correo programado.":"Cierre registrado."});
         setOpen(false);
         setType("");
-        setNotes("");setPublicNotes("");setArrival("");setDeparture("");
+        setDiagnosis("");setWork("");setFollowUp("");setTravel(false);setRemote(false);setNotes("");setPublicNotes("");setArrival("");setDeparture("");
         router.refresh();
       }
     } catch {
@@ -129,18 +133,21 @@ export default function CloseTicketForm({ visitId, customerName, needsEquipment 
       {feedback ? <div className={`generate-status ${feedback.kind === "ok" ? "done" : "error"}`}>{feedback.text}</div> : null}
       {!open ? (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button className="propose-button" onClick={remind} disabled={busy} title="Enviar recordatorio al equipo">
+          {confirmed&&<button className="propose-button" onClick={remind} disabled={busy} title="Enviar recordatorio al equipo">
             <BellRing size={14} /> Recordar
-          </button>
+          </button>}
           <button className="propose-button send" onClick={() => setOpen(true)} disabled={busy}>
-            <CheckCircle2 size={14} /> Cerrar visita
+            <CheckCircle2 size={14} /> Cerrar ticket
           </button>
         </div>
       ) : (
         <form onSubmit={close} className="propose-form">
-          <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.filter(o=>!scheduledInFuture||o==="NOT_PERFORMED").map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
-          {outcome!=="NOT_PERFORMED"&&<div className="field-grid"><label>Llegada (Venezuela)<input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida (Venezuela)<input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
+          <label className="form-field"><span className="field-label">Resultado de la visita *</span><select value={outcome} onChange={e=>setOutcome(e.target.value as ClosureOutcome)}>{outcomes.map(o=><option key={o} value={o}>{closureCopy[o].label}</option>)}</select></label>
+          {technical&&<label>Modalidad<select value={remote?"REMOTE":"ONSITE"} onChange={e=>setRemote(e.target.value==="REMOTE")}><option value="ONSITE">Presencial</option><option value="REMOTE">Remota</option></select></label>}
+          {outcome==="NO_ANSWER"&&<label><input type="checkbox" checked={travel} onChange={e=>setTravel(e.target.checked)}/> Hubo desplazamiento al establecimiento</label>}
+          {performed&&<div className="field-grid"><label>Llegada (Venezuela)<input required={technical} max={venezuelaInput()} type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label><label>Salida (Venezuela)<input required={technical} max={venezuelaInput()} type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></div>}
           {technical&&<label className="form-field"><span className="field-label">Tipo de servicio *</span><input required maxLength={80} value={type} onChange={e=>setType(e.target.value)}/></label>}
+          {technical&&<><label>Diagnóstico<textarea maxLength={2000} value={diagnosis} onChange={e=>setDiagnosis(e.target.value)}/></label><label>Trabajo realizado<textarea required maxLength={2000} value={work} onChange={e=>setWork(e.target.value)}/></label>{outcome!=="RESOLVED"&&<label>Acciones pendientes<textarea required maxLength={2000} value={followUp} onChange={e=>setFollowUp(e.target.value)}/></label>}</>}
           {needsEquipment ? (
             <div className="form-field" style={{ display: "block", marginTop: 8 }}>
               <span className="field-label"><Link2 size={13} style={{ display: "inline", verticalAlign: "-2px" }} /> Enlazar dispositivo (opcional)</span>
