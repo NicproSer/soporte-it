@@ -238,11 +238,12 @@ const row = (label: string, value: string) =>
 
 export function formatDate(d: Date | string): string {
   const date = typeof d === "string" ? new Date(d) : d;
-  return date.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
+  return date.toLocaleDateString("es-ES", { timeZone:process.env.APP_TIME_ZONE||"America/Caracas", weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
     " · " +
-    date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    date.toLocaleTimeString("es-ES", { timeZone:process.env.APP_TIME_ZONE||"America/Caracas", hour: "2-digit", minute: "2-digit" });
 }
 
+const safeVisitText=(s:string)=>s.replace(/[&<>"\x27]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));
 const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 /** Notifica al técnico cuando una visita se asigna o reasigna desde el panel. */
@@ -288,12 +289,12 @@ export async function sendNewVisitRequestEmail(v: {
   const html = shell(
     "Nueva solicitud de visita técnica",
     "Requiere tu respuesta en el sistema",
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Un cliente ha solicitado una visita técnica. Esta solicitud quedó registrada como <strong>PENDIENTE</strong>: es obligatorio ingresar al panel para <strong>proponer un día y horario</strong>, que el cliente podrá aceptar, rechazar o reprogramar.</p>
+    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Un cliente ha solicitado una visita técnica. Esta solicitud quedó registrada como <strong>PENDIENTE</strong>: ingresa al panel para <strong>aceptar el horario solicitado o proponer otro</strong>, que el cliente podrá aceptar, rechazar o reprogramar.</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row("Cliente", `${v.customerName}<br/><span style="color:#68788b;font-size:12px">${v.customerEmail}${v.customerPhone ? " · " + v.customerPhone : ""}</span>`)}
      ${row("Dirección", v.address)}
      ${row("Motivo", v.issueDescription)}
      ${v.preferredDate ? row("Fecha preferida", formatDate(v.preferredDate)) : ""}</table>
-     <div style="margin-top:22px">${btn(dashboardUrl, "Ingresar al panel y proponer fecha →")}</div>`,
+     <div style="margin-top:22px">${btn(dashboardUrl, "Gestionar solicitud →")}</div>`,
     `ID de solicitud: ${v.id} · Este correo se envió automáticamente desde ${appUrl()}`
   );
   await sendMail(await getTeamRecipients(), `[Soporte IT] Nueva solicitud de visita — ${v.customerName}`, html);
@@ -314,9 +315,9 @@ export async function sendProposalToClientEmail(v: {
   const html = shell(
     "Propuesta de fecha para tu visita técnica",
     "Tu solicitud fue revisada — confirma o propone otra fecha",
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Hola <strong>${v.customerName}</strong>, hemos revisado tu solicitud de soporte técnico y te proponemos la siguiente fecha:</p>
+    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Hola <strong>${safeVisitText(v.customerName)}</strong>, hemos revisado tu solicitud de soporte técnico y te proponemos la siguiente fecha:</p>
      <div style="background:#e5efff;border:1px solid #bfd4f7;border-radius:10px;padding:14px 16px;font-size:15px;font-weight:700;color:#174b9e;margin-bottom:10px">📅 ${formatDate(v.proposedDate)}</div>
-     ${v.proposedMessage ? `<p style="margin:0 0 14px;font-size:13px;color:#42546a;line-height:1.6">Nota del técnico: “${v.proposedMessage}”</p>` : ""}
+     ${v.proposedMessage ? `<p style="margin:0 0 14px;font-size:13px;color:#42546a;line-height:1.6">Nota del técnico: “${safeVisitText(v.proposedMessage)}”</p>` : ""}
      <p style="margin:0 0 10px;font-size:13px;color:#42546a">¿Te conviene? Puedes responder directamente desde este correo:</p>
      <div style="margin:14px 0 6px">
        ${btn(`${base}/visita/${v.acceptToken}`, "✓ Aceptar la fecha", "#2e7d32")}
@@ -340,7 +341,7 @@ export async function sendAdminAcceptedClientDateEmail(v: {
   const html = shell(
     "Tu visita técnica está confirmada",
     "Confirmación de fecha y horario",
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Hola <strong>${v.customerName}</strong>, el equipo de soporte confirmó tu visita técnica. La fecha y hora programadas son:</p>
+    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">Hola <strong>${safeVisitText(v.customerName)}</strong>, el equipo de soporte confirmó tu visita técnica. La fecha y hora programadas son:</p>
      <div style="background:#e7f8d5;border:1px solid #bfe3a6;border-radius:10px;padding:14px 16px;font-size:15px;font-weight:700;color:#2e7d32;margin-bottom:10px">📅 ${formatDate(v.confirmedDate)}</div>
      <p style="margin:0 0 10px;font-size:13px;color:#42546a;line-height:1.6">Un técnico asistirá en ese horario. Si necesitas cambiarla, responde este correo o escanea el QR de tu equipo para solicitar un ajuste.</p>
      <div style="margin-top:18px">${btn(`${appUrl()}/visita/estado/${v.id}`, "Ver estado de mi solicitud")}</div>`,
@@ -435,7 +436,7 @@ export async function sendVisitReminderEmail(v: {
   const html = shell(
     "Recordatorio: visita programada pendiente de cierre",
     "Acción requerida por el equipo técnico",
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">La visita confirmada de <strong>${v.customerName}</strong> requiere seguimiento: cuando sea atendida, quien la gestionó debe ingresar al panel e indicar si la tarea <strong>se completó o no</strong>, con la información del servicio. Ese registro quedará enlazado al historial del dispositivo.</p>
+    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">La visita confirmada de <strong>${safeVisitText(v.customerName)}</strong> requiere seguimiento: cuando sea atendida, quien la gestionó debe ingresar al panel e indicar si la tarea <strong>se completó o no</strong>, con la información del servicio. Ese registro quedará enlazado al historial del dispositivo.</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
        ${v.equipmentName ? row("Equipo", v.equipmentName) : ""}
        ${row("Dirección", v.address)}
@@ -476,6 +477,6 @@ export async function sendTicketClosedEmail(v: {
 
 export async function sendClosureCustomerEmail(v:{id:string;customerName:string;email:string;subject:string;body:string;label:string;publicNotes:string}){
  const safe=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));
- const html=shell(safe(v.subject),"Resultado de visita técnica",`<p>Estimado cliente, ${safe(v.customerName)}:</p><p>${safe(v.body)}</p><table role="presentation" width="100%">${row("Resultado",safe(v.label))}${v.publicNotes?row("Observaciones",safe(v.publicNotes).replace(/\n/g,"<br/>")):""}</table><p>Atentamente, Equipo de Soporte IT.</p>`,`Referencia: ${safe(v.id)}`);
+ const html=shell(safe(v.subject),"Resultado de visita técnica",`<p style="font-size:14px;line-height:1.6">Hola <strong>${safe(v.customerName)}</strong>,</p><p style="font-size:14px;line-height:1.6">${safe(v.body)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f6fc;border:1px solid #dbe4ee;border-radius:10px;padding:12px">${row("Resultado",safe(v.label))}${v.publicNotes?row("Observaciones",safe(v.publicNotes).replace(/\n/g,"<br/>")):""}</table><p>Atentamente, Equipo de Soporte IT.</p>`,`Referencia: ${safe(v.id)}`);
  await sendMail([v.email],"[Soporte IT] "+v.subject,html);
 }
