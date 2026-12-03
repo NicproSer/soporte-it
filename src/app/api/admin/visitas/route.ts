@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     }
     const { visitId, proposedDate, message } = parsed.data;
 
-    const visit = await prisma.visitRequest.findUnique({ where: { id: visitId } });
+    const visit = await prisma.visitRequest.findUnique({ where: { id: visitId },include:{equipment:{include:{branch:true}}} });
     if (!visit) return NextResponse.json({ error: "Solicitud no encontrada." }, { status: 404 });
     if(session.role==="TECHNICIAN" && visit.assignedToId!==session.sub)return NextResponse.json({error:"Visita no asignada."},{status:403});
     if (!["PENDING","PROPOSED","RESCHEDULE_REQUESTED"].includes(visit.status)) {
@@ -61,8 +61,8 @@ export async function POST(req: Request) {
     let emailError: string | undefined;
     after(() => sendProposalToClientEmail({
       id: updated.id,
-      customerName: updated.customerName,
-      customerEmail: updated.contactEmail || updated.customerEmail,
+      customerName: updated.equipment?.branch?.contactEmail ? updated.equipment.branch.contactName || updated.customerName : updated.contactName || updated.customerName,
+      customerEmail: updated.equipment?.branch?.contactEmail || updated.contactEmail || updated.customerEmail,
       proposedDate,
       proposedMessage: message,
       acceptToken,
@@ -101,7 +101,7 @@ export async function PATCH(req: Request) {
     if (!parsed.success) return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
     const { visitId } = parsed.data;
 
-    const visit = await prisma.visitRequest.findUnique({ where: { id: visitId } });
+    const visit = await prisma.visitRequest.findUnique({ where: { id: visitId },include:{equipment:{include:{branch:true}}} });
     if (!visit) return NextResponse.json({ error: "Solicitud no encontrada." }, { status: 404 });
     const dateToConfirm = visit.status === "AWAITING_CONFIRMATION"
       ? visit.proposedDate
@@ -147,8 +147,8 @@ export async function PATCH(req: Request) {
 
     after(() => sendAdminAcceptedClientDateEmail({
       id: visit.id,
-      customerName: visit.customerName,
-      customerEmail: visit.contactEmail || visit.customerEmail,
+      customerName: visit.equipment?.branch?.contactEmail ? visit.equipment.branch.contactName || visit.customerName : visit.contactName || visit.customerName,
+      customerEmail: visit.equipment?.branch?.contactEmail || visit.contactEmail || visit.customerEmail,
       confirmedDate: dateToConfirm,
     })
       .then(() => console.log(`[admin/visitas] confirmación enviada a ${visit.customerEmail}`))
