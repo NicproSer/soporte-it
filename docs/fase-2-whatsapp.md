@@ -26,3 +26,6 @@ El administrador puede abrir WhatsApp en el dashboard, pulsar Vincular WhatsApp 
 
 ## Validación local reportada por el usuario
 11/11 pruebas correctas: inicio Next.js, inicio gateway puerto 3100, estado, QR, vinculación, estado conectado, persistencia al reiniciar, desvinculación, acceso denegado a técnico, independencia de tickets y rechazo de token incorrecto. F2.01–F2.04 validadas en este alcance local. No constituye auditoría integral ni validación de producción. Pendientes envío de prueba, plantillas, preferencias, reconexión completa y despliegue seguro.
+
+## Mensaje de prueba
+Desde el panel WhatsApp, introducir un número propio o autorizado (Venezuela local o internacional con +), marcar autorización y confirmar. Mensaje fijo, solo ADMIN, token privado, origen mismo sitio, comprobación de registro en WhatsApp, un intento por minuto por proceso, sin reintentos automáticos. Aceptación no garantiza entrega. Ante resultado desconocido revisar el teléfono antes de repetir. Reiniciar ambos servicios tras actualizar. Pruebas pendientes; no hay automatizaciones. El límite no persiste al reiniciar el gateway.
