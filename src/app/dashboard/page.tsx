@@ -62,10 +62,10 @@ export default async function DashboardPage() {
       prisma.equipment.count(),
       prisma.visitRequest.count({ where: { status: { in: ["PENDING", "PROPOSED", "AWAITING_CONFIRMATION", "RESCHEDULE_REQUESTED"] } } }),
       prisma.intervention.count(),
-      prisma.visitRequest.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { equipment: {include:{branch:true}}, acceptedBy: true, closedBy: true } }),
+      prisma.visitRequest.findMany({ orderBy: { createdAt: "desc" }, take: 3, include: { equipment: {include:{branch:true}}, acceptedBy: true, closedBy: true } }),
       // `label` es opcional (setNull): si se borran las etiquetas de la BD,
       // los equipos quedan sin label y antes esto lanzaba TypeError -> 500.
-      prisma.equipment.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { label: true } }).then((rows) => rows.filter((eq) => eq.label !== null)),
+      prisma.equipment.findMany({ where: { label: { isNot: null } }, orderBy: { createdAt: "desc" }, take: 3, include: { label: true } }).then((rows) => rows.filter((eq) => eq.label !== null)),
       prisma.label.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     ]);
 
