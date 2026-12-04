@@ -55,3 +55,6 @@ Documento vivo. Las funciones descritas corresponden al código de la rama de de
 
 ### Panel WhatsApp (Fase 2)
 El administrador puede abrir Configurar en la tarjeta WhatsApp del dashboard para consultar el estado de la integración. En esta versión solo se consulta el estado; no permite vincular dispositivos ni enviar automáticamente.
+
+## Vinculación experimental (Fase 2)
+El administrador puede abrir WhatsApp en el dashboard, pulsar Vincular WhatsApp y escanear el QR desde Dispositivos vinculados del teléfono. El estado se actualiza cada tres segundos. Desvincular requiere confirmación. Si falla, revocar el dispositivo desde el teléfono. El servicio local requiere Node 22+, npm install y npm start en services/whatsapp; configurar el mismo token en ambos entornos, WHATSAPP_RESTORE=true en el servicio y WHATSAPP_ENABLED=true en Next.js. Mantener la carpeta .session privada. En producción usar un proxy HTTPS al servicio loopback. No hay envío de prueba ni automatizaciones todavía. Pruebas reales pendientes.
