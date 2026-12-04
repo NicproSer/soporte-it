@@ -52,3 +52,6 @@ WhatsApp automático está en desarrollo (Fase 2); por ahora utiliza el botón m
 
 ## 10. Estado del manual
 Documento vivo. Las funciones descritas corresponden al código de la rama de desarrollo; su validación integral en el entorno del usuario sigue pendiente. Se actualizará con cada fase.
+
+### Panel WhatsApp (Fase 2)
+El administrador puede abrir Configurar en la tarjeta WhatsApp del dashboard para consultar el estado de la integración. En esta versión solo se consulta el estado; no permite vincular dispositivos ni enviar automáticamente.
