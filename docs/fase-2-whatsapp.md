@@ -29,3 +29,6 @@ El administrador puede abrir WhatsApp en el dashboard, pulsar Vincular WhatsApp 
 
 ## Mensaje de prueba
 Desde el panel WhatsApp, introducir un número propio o autorizado (Venezuela local o internacional con +), marcar autorización y confirmar. Mensaje fijo, solo ADMIN, token privado, origen mismo sitio, comprobación de registro en WhatsApp, un intento por minuto por proceso, sin reintentos automáticos. Aceptación no garantiza entrega. Ante resultado desconocido revisar el teléfono antes de repetir. Reiniciar ambos servicios tras actualizar. Pruebas pendientes; no hay automatizaciones. El límite no persiste al reiniciar el gateway.
+
+## Validación local del envío de prueba
+Resultados reportados por el usuario: 11/12 correctos, 0 fallos reportados. Formulario visible, recepción real, formatos nacional venezolano e internacional, rechazo de números inválidos y no registrados, autorización obligatoria, límite de 60 segundos, gestión de desconexión, restricción a ADMIN e independencia de tickets correctos. Pendiente cancelar desde SweetAlert2 y comprobar que no se envía el mensaje. Producción aún no validada.
