@@ -17,3 +17,6 @@ No instalar dependencias ni iniciar sesión hasta definir el entorno persistente
 ## Secuencia
 F2.02 conexión y configuración; F2.03 panel; F2.04 persistencia; F2.05 plantillas; F2.06 preferencias; F2.07 solicitudes; F2.08 confirmaciones y reprogramación; F2.09 recordatorios; F2.10 cierres; F2.11 historial; F2.12 cola y reintentos; F2.13 idempotencia; F2.14 pruebas y manual.
 GPS aplazado. El cierre HTTP 500 requiere validación antes de conectar notificaciones automáticas a cierres.
+
+## Base implementada
+Panel /dashboard/whatsapp y GET /api/admin/whatsapp/status exclusivos de ADMIN. Estado sin caché. Variables privadas del servidor: WHATSAPP_ENABLED=false (predeterminado), WHATSAPP_GATEWAY_URL, WHATSAPP_GATEWAY_TOKEN (mínimo 32 caracteres; generar aleatoriamente). URL HTTPS obligatoria en producción; HTTP únicamente loopback en desarrollo. No seguir redirecciones. Timeout 5 segundos. El gateway deberá responder GET /status con JSON state DISCONNECTED, CONNECTING o CONNECTED y validar el bearer token. Aún no existe gateway, vinculación QR ni envío. No compartir token con navegador ni usar NEXT_PUBLIC_. Usar secretos distintos por entorno. No habilitar hasta disponer del servicio seguro.
