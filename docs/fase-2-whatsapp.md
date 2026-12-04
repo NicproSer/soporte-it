@@ -23,3 +23,6 @@ Panel /dashboard/whatsapp y GET /api/admin/whatsapp/status exclusivos de ADMIN. 
 
 ## Vinculación experimental (Fase 2)
 El administrador puede abrir WhatsApp en el dashboard, pulsar Vincular WhatsApp y escanear el QR desde Dispositivos vinculados del teléfono. El estado se actualiza cada tres segundos. Desvincular requiere confirmación. Si falla, revocar el dispositivo desde el teléfono. El servicio local requiere Node 22+, npm install y npm start en services/whatsapp; configurar el mismo token en ambos entornos, WHATSAPP_RESTORE=true en el servicio y WHATSAPP_ENABLED=true en Next.js. Mantener la carpeta .session privada. En producción usar un proxy HTTPS al servicio loopback. No hay envío de prueba ni automatizaciones todavía. Pruebas reales pendientes.
+
+## Validación local reportada por el usuario
+11/11 pruebas correctas: inicio Next.js, inicio gateway puerto 3100, estado, QR, vinculación, estado conectado, persistencia al reiniciar, desvinculación, acceso denegado a técnico, independencia de tickets y rechazo de token incorrecto. F2.01–F2.04 validadas en este alcance local. No constituye auditoría integral ni validación de producción. Pendientes envío de prueba, plantillas, preferencias, reconexión completa y despliegue seguro.
