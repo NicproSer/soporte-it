@@ -7,6 +7,8 @@ if(!token||token.length<32)throw Error("Missing gateway token");
 const hash=s=>createHash("sha256").update(s).digest();
 const expected=hash("Bearer "+token);
 let client=null,state="DISCONNECTED",qr=null,expires=0,busy=false,lastAction=0;
+let lastTest=0,testBusy=false;
+const testMessage="Hola. Este es un mensaje de prueba de Soporte IT para verificar la conexión de WhatsApp. No requiere respuesta.";
 function clearQR(){qr=null;expires=0;}
 function start(){
  if(client||busy)return false;
@@ -22,7 +24,7 @@ function start(){
  return true;
 }
 async function stop(){
- if(busy)return false;
+ if(busy||testBusy)return false;
  if(!client)return false;
  busy=true;const c=client;clearQR();
  try{await c.logout();return true;}catch{return false;}finally{await c.destroy().catch(()=>{});client=null;state="DISCONNECTED";busy=false;}
@@ -32,6 +34,23 @@ const server=http.createServer(async(req,res)=>{
  if(!timingSafeEqual(hash(req.headers.authorization||""),expected))return send(401,{error:"Unauthorized"});
  if(req.method==="GET"&&req.url==="/status")return send(200,{state});
  if(req.method==="GET"&&req.url==="/qr")return send(200,{qr:state==="CONNECTING"&&Date.now()<expires?qr:null});
+ if(req.method==="POST"&&req.url==="/test"){
+  if(!client||state!=="CONNECTED"||busy)return send(409,{error:"NOT_CONNECTED"});
+  if(testBusy||Date.now()-lastTest<60000)return send(429,{error:"RATE_LIMIT"});
+  testBusy=true;lastTest=Date.now();
+  try{
+   let raw="";
+   for await(const chunk of req){raw+=chunk.toString();if(raw.length>512)return send(413,{error:"INVALID_NUMBER"});}
+   let body;try{body=JSON.parse(raw);}catch{return send(400,{error:"INVALID_NUMBER"});}
+   if(typeof body?.number!=="string"||!/^[1-9]\d{7,14}$/.test(body.number))return send(400,{error:"INVALID_NUMBER"});
+   const c=client;
+   const id=await c.getNumberId(body.number);
+   if(!id)return send(422,{error:"NOT_REGISTERED"});
+   if(client!==c||state!=="CONNECTED")return send(409,{error:"NOT_CONNECTED"});
+   const message=await c.sendMessage(id._serialized,testMessage);
+   return send(200,{accepted:!!message?.id});
+  }catch{return send(502,{error:"UNKNOWN_RESULT"});}finally{testBusy=false;}
+ }
  if(req.method==="POST"&&["/connect","/disconnect"].includes(req.url)){
   if(Date.now()-lastAction<5000)return send(429,{error:"Wait"});
   lastAction=Date.now();
