@@ -138,6 +138,7 @@ export default async function DashboardPage() {
         </section>
 
         <SmtpAdminPanel />
+        <section className="card" style={{marginBottom:18}}><div className="section-head"><div><h2 className="section-title">WhatsApp</h2><div className="muted">Estado de la integración de notificaciones</div></div><a className="btn-ghost" href="/dashboard/whatsapp">Configurar →</a></div></section>
 
         <div className="content-grid">
           <section className="card" id="visitas">
