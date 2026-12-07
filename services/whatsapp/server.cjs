@@ -40,14 +40,15 @@ const server=http.createServer(async(req,res)=>{
   testBusy=true;lastTest=Date.now();
   try{
    let raw="";
-   for await(const chunk of req){raw+=chunk.toString();if(raw.length>512)return send(413,{error:"INVALID_NUMBER"});}
+   for await(const chunk of req){raw+=chunk.toString();if(raw.length>8192)return send(413,{error:"INVALID_NUMBER"});}
    let body;try{body=JSON.parse(raw);}catch{return send(400,{error:"INVALID_NUMBER"});}
    if(typeof body?.number!=="string"||!/^[1-9]\d{7,14}$/.test(body.number))return send(400,{error:"INVALID_NUMBER"});
+   if(body.message!==undefined&&(typeof body.message!=="string"||body.message.length>1600||!body.message.startsWith("[PRUEBA - DATOS FICTICIOS]")))return send(400,{error:"INVALID_MESSAGE"});
    const c=client;
    const id=await c.getNumberId(body.number);
    if(!id)return send(422,{error:"NOT_REGISTERED"});
    if(client!==c||state!=="CONNECTED")return send(409,{error:"NOT_CONNECTED"});
-   const message=await c.sendMessage(id._serialized,testMessage);
+   const message=await c.sendMessage(id._serialized,body.message??testMessage);
    return send(200,{accepted:!!message?.id});
   }catch{return send(502,{error:"UNKNOWN_RESULT"});}finally{testBusy=false;}
  }
