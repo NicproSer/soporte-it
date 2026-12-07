@@ -269,3 +269,11 @@ model CredentialAudit {
   createdAt DateTime @default(now())
   @@index([equipmentId, createdAt])
 }
+
+model WhatsAppTemplate {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  key String @unique
+  body String
+  updatedById String @db.ObjectId
+  updatedAt DateTime @updatedAt
+}
