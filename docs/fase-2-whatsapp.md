@@ -32,3 +32,6 @@ Desde el panel WhatsApp, introducir un número propio o autorizado (Venezuela lo
 
 ## Validación local del envío de prueba
 Resultados reportados por el usuario: 11/12 correctos, 0 fallos reportados. Formulario visible, recepción real, formatos nacional venezolano e internacional, rechazo de números inválidos y no registrados, autorización obligatoria, límite de 60 segundos, gestión de desconexión, restricción a ADMIN e independencia de tickets correctos. Pendiente cancelar desde SweetAlert2 y comprobar que no se envía el mensaje. Producción aún no validada.
+
+## Editor de plantillas
+11 eventos, 8 variables permitidas, máximo 1000 caracteres, vista previa con datos ficticios y fecha/hora Caracas. ADMIN puede guardar en WhatsAppTemplate (Prisma MongoDB), restaurar original y guardar, y seleccionar la versión guardada en Mensaje de prueba. Los mensajes de plantilla de prueba llevan [PRUEBA - DATOS FICTICIOS]. No usar datos privados en texto libre. Se registra último editor y fecha, no historial completo. Actualizar con npx prisma validate, npx prisma db push y npx prisma generate; reiniciar ambos servicios. No se activan automatizaciones. Pruebas pendientes; cancelación del envío anterior aún no confirmada.
