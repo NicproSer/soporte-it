@@ -277,3 +277,15 @@ model WhatsAppTemplate {
   updatedById String @db.ObjectId
   updatedAt DateTime @updatedAt
 }
+
+// Append-only revisions: each save is also its audit record.
+model NotificationPreferenceRevision {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  scope String
+  targetId String
+  settings Json
+  consentPhone String?
+  actorId String @db.ObjectId
+  createdAt DateTime @default(now())
+  @@index([scope, targetId, createdAt])
+}
