@@ -13,5 +13,5 @@ export const templates = [
 ] as const;
 const sampleDate=new Date("2026-12-07T14:00:00Z");
 export const sample={nombre_contacto:"Carlos Pérez",cliente:"Inversiones ABC",sucursal:"Sucursal principal",equipo:"Computadora administrativa",fecha:new Intl.DateTimeFormat("es-VE",{timeZone:"America/Caracas",dateStyle:"short"}).format(sampleDate),hora:new Intl.DateTimeFormat("es-VE",{timeZone:"America/Caracas",timeStyle:"short"}).format(sampleDate),tecnico:"Pedro",ticket:"ST-00125"};
-export function validTemplate(body:string){return body.trim().length>0&&body.length<=1000&&!/[{}]/.test(body.replace(/\{(\w+)\}/g,(m,k)=>Object.hasOwn(sample,k)?"":m));}
-export function renderSample(body:string){return body.replace(/\{(\w+)\}/g,(m,k)=>Object.hasOwn(sample,k)?sample[k as keyof typeof sample]:m);}
+export function validTemplate(body:string){return body.trim().length>0&&body.length<=1000&&!/[{}]/.test(body.replace(/\{(\w+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(sample,k)?"":m));}
+export function renderSample(body:string){return body.replace(/\{(\w+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(sample,k)?sample[k as keyof typeof sample]:m);}
